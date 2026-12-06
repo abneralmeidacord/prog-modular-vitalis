@@ -1,0 +1,62 @@
+{
+  "bsonType": "object",
+  "title": "Atendimento emergencial",
+  "required": [
+    "_id",
+    "pacienteId",
+    "profissionalId",
+    "prioridade",
+    "status"
+  ],
+  "properties": {
+    "_id": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "pacienteId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "profissionalId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "prioridade": {
+      "enum": [
+        "BAIXA",
+        "MODERADA",
+        "ALTA",
+        "CRITICA"
+      ]
+    },
+    "status": {
+      "enum": [
+        "AGUARDANDO_AVALIACAO",
+        "AGENDADO",
+        "CONFIRMADO",
+        "EM_ANDAMENTO",
+        "CONCLUIDO",
+        "CANCELADO",
+        "NAO_COMPARECEU"
+      ]
+    },
+    "dataHoraInicio": {
+      "bsonType": "date"
+    },
+    "observacoes": {
+      "bsonType": "array",
+      "items": {
+        "bsonType": "string"
+      }
+    }
+  }
+}

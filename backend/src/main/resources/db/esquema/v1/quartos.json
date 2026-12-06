@@ -1,0 +1,55 @@
+{
+  "bsonType": "object",
+  "title": "Quarto",
+  "required": [
+    "_id",
+    "numero",
+    "numeroNormalizado",
+    "tipo",
+    "capacidade",
+    "ocupados"
+  ],
+  "properties": {
+    "_id": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "numero": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "numeroNormalizado": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "andar": {
+      "bsonType": "string"
+    },
+    "tipo": {
+      "enum": [
+        "ENFERMARIA",
+        "ISOLAMENTO",
+        "UTI",
+        "SUITE"
+      ]
+    },
+    "capacidade": {
+      "bsonType": [
+        "int",
+        "long"
+      ],
+      "minimum": 1,
+      "maximum": 8
+    },
+    "ocupados": {
+      "bsonType": [
+        "int",
+        "long"
+      ],
+      "minimum": 0
+    }
+  }
+}

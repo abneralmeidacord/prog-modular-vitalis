@@ -1,0 +1,55 @@
+{
+  "bsonType": "object",
+  "title": "Reserva de sala",
+  "required": [
+    "_id",
+    "salaId",
+    "cirurgiaId",
+    "cirurgiaoId",
+    "inicio",
+    "fim",
+    "status"
+  ],
+  "properties": {
+    "_id": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "salaId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "cirurgiaId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "cirurgiaoId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "inicio": {
+      "bsonType": "date"
+    },
+    "fim": {
+      "bsonType": "date"
+    },
+    "status": {
+      "enum": [
+        "ATIVA",
+        "CANCELADA"
+      ]
+    }
+  }
+}
