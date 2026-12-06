@@ -8,8 +8,11 @@ export default async function vitalisApi(req, res) {
   }
 
   const { method } = req;
-  if (method !== 'GET' && method !== 'POST') {
-    res.setHeader('Allow', 'GET, POST');
+  const rotaAlta = resource === 'internacoes' && segments.length === 2 &&
+    /^\d+$/.test(segments[0]) && segments[1] === 'alta';
+  const allowedMethods = rotaAlta ? ['GET', 'POST', 'PATCH'] : ['GET', 'POST'];
+  if (!allowedMethods.includes(method)) {
+    res.setHeader('Allow', allowedMethods.join(', '));
     return res.status(405).json({ detail: 'Método não permitido.' });
   }
 
@@ -20,7 +23,7 @@ export default async function vitalisApi(req, res) {
   try {
     const upstream = await fetch(endpoint, {
       method,
-      ...(method === 'POST' ? {
+      ...(method === 'POST' || (method === 'PATCH' && req.body != null) ? {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(req.body),
       } : {}),

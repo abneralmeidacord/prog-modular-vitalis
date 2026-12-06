@@ -76,8 +76,8 @@ Exemplo de corpo JSON para `POST /profissionais`:
 
 ### API de emergências, cirurgias e salas
 
-- `POST /emergencias` registra um atendimento com `pacienteId`, `profissionalId`, `prioridade` (`BAIXA`, `MODERADA`, `ALTA` ou `CRITICA`) e `observacoes` opcionais.
-- `GET /emergencias` lista a fila, da maior prioridade para a menor. Aceita `?status=` e `?pacienteId=`.
+- `POST /emergencias` registra um atendimento com `pacienteId`, `profissionalId` e `prioridade` (`BAIXA`, `MODERADA`, `ALTA` ou `CRITICA`).
+- `GET /emergencias` lista a fila, da maior prioridade para a menor. Aceita `?prioridade=`, `?status=`, `?pacienteId=` e `?profissionalId=`.
 - `GET /emergencias/{id}`, `PATCH /emergencias/{id}/iniciar`, `PATCH /emergencias/{id}/concluir` e `POST /emergencias/{id}/observacoes` acompanham o atendimento.
 - `POST /salas` cadastra uma sala cirúrgica com `numero` e `andar`. `GET /salas`, `GET /salas/{id}` e `GET /salas/{id}/reservas?ativas=` consultam salas e reservas.
 - `GET /salas/disponiveis?inicio=2026-12-10T08:00&fim=2026-12-10T10:00` lista as salas livres no intervalo.

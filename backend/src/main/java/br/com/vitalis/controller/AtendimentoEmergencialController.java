@@ -16,51 +16,53 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.com.vitalis.entity.AtendimentoEmergencial;
 import br.com.vitalis.model.CadastroEmergencia;
-import br.com.vitalis.model.InicioAtendimento;
 import br.com.vitalis.model.ObservacaoAtendimento;
+import br.com.vitalis.model.PrioridadeEmergencia;
 import br.com.vitalis.model.StatusAtendimento;
-import br.com.vitalis.service.EmergenciaService;
+import br.com.vitalis.service.AtendimentoEmergencialService;
 
 @RestController
 @RequestMapping("/emergencias")
 @CrossOrigin(origins = "http://localhost:3000")
-public class EmergenciaController {
-    private final EmergenciaService service;
+public class AtendimentoEmergencialController {
+    private final AtendimentoEmergencialService service;
 
-    public EmergenciaController(EmergenciaService service) {
+    public AtendimentoEmergencialController(AtendimentoEmergencialService service) {
         this.service = service;
     }
 
     @PostMapping
-    public ResponseEntity<AtendimentoEmergencial> registrar(@RequestBody CadastroEmergencia cadastro) {
-        AtendimentoEmergencial emergencia = service.registrar(cadastro);
-        return ResponseEntity.created(URI.create("/emergencias/" + emergencia.getId())).body(emergencia);
+    public ResponseEntity<AtendimentoEmergencial> cadastrar(@RequestBody CadastroEmergencia cadastro) {
+        AtendimentoEmergencial atendimento = service.cadastrar(cadastro);
+        return ResponseEntity.created(URI.create("/emergencias/" + atendimento.getId())).body(atendimento);
     }
 
     @GetMapping
-    public List<AtendimentoEmergencial> listar(@RequestParam(name = "pacienteId", required = false) Long pacienteId,
-                                               @RequestParam(name = "status", required = false) StatusAtendimento status) {
-        return service.listar(pacienteId, status);
+    public List<AtendimentoEmergencial> listar(
+            @RequestParam(required = false) PrioridadeEmergencia prioridade,
+            @RequestParam(required = false) StatusAtendimento status,
+            @RequestParam(required = false) Long pacienteId,
+            @RequestParam(required = false) Long profissionalId) {
+        return service.listar(prioridade, status, pacienteId, profissionalId);
     }
 
     @GetMapping("/{id}")
-    public AtendimentoEmergencial buscar(@PathVariable("id") long id) {
+    public AtendimentoEmergencial buscar(@PathVariable long id) {
         return service.buscar(id);
     }
 
     @PatchMapping("/{id}/iniciar")
-    public AtendimentoEmergencial iniciar(@PathVariable("id") long id,
-                                          @RequestBody(required = false) InicioAtendimento inicio) {
-        return service.iniciar(id, inicio);
+    public AtendimentoEmergencial iniciar(@PathVariable long id) {
+        return service.iniciar(id);
     }
 
     @PatchMapping("/{id}/concluir")
-    public AtendimentoEmergencial concluir(@PathVariable("id") long id) {
+    public AtendimentoEmergencial concluir(@PathVariable long id) {
         return service.concluir(id);
     }
 
     @PostMapping("/{id}/observacoes")
-    public AtendimentoEmergencial registrarObservacao(@PathVariable("id") long id,
+    public AtendimentoEmergencial registrarObservacao(@PathVariable long id,
                                                       @RequestBody ObservacaoAtendimento observacao) {
         return service.registrarObservacao(id, observacao);
     }

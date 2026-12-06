@@ -92,7 +92,7 @@ Os IDs são reservados fora da transação. Uma operação rejeitada pode deixar
 
 ## Rotas de emergência, cirurgia e salas
 
-**Emergência (`/emergencias`).** O responsável é obrigatório desde o registro. O paciente precisa estar ativo e o profissional, disponível. A listagem é a fila: maior prioridade primeiro e, na mesma prioridade, quem chegou antes. Uma emergência concluída não aceita novas observações.
+**Emergência (`/emergencias`).** Paciente, profissional e prioridade são obrigatórios. O paciente precisa estar ativo e o profissional, disponível. A listagem é a fila: maior prioridade primeiro e, na mesma prioridade, quem chegou antes. Uma emergência concluída não aceita novas observações.
 
 **Salas (`/salas`) e reservas.** Toda cirurgia ocupa uma sala, do horário previsto até o fim da duração informada (de 1 a 1.440 minutos). Duas reservas conflitam quando os intervalos se sobrepõem; uma que começa exatamente quando a outra termina não conflita.
 

@@ -4,7 +4,10 @@ package br.com.vitalis.entity;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
+import br.com.vitalis.exceptions.QuartoSemVagasException;
 import br.com.vitalis.model.TipoQuarto;
 
 class QuartoTest {
@@ -40,9 +43,11 @@ class QuartoTest {
         quarto.ocupar();
 
         assertThrows(
-            IllegalStateException.class,
+            QuartoSemVagasException.class,
             quarto::ocupar
         );
+        assertEquals(1, quarto.getOcupados());
+        assertEquals(0, quarto.getDisponiveis());
     }
 
     @Test
@@ -58,14 +63,13 @@ class QuartoTest {
         assertTrue(quarto.isDisponivel());
     }
 
-    @Test
-    void deveRejeitarCapacidadeInvalida() {
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> new Quarto(
-                1L, "105", "1", TipoQuarto.UTI, 3
-            )
-        );
+    @ParameterizedTest
+    @EnumSource(TipoQuarto.class)
+    void validaLimitesDeCapacidadePorTipo(TipoQuarto tipo) {
+        int maximo = tipo.getCapacidadeMaxima();
+        assertEquals(maximo, new Quarto(1L, "105", "1", tipo, maximo).getDisponiveis());
+        assertThrows(IllegalArgumentException.class, () -> new Quarto(1L, "105", "1", tipo, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Quarto(1L, "105", "1", tipo, maximo + 1));
     }
 
     @Test

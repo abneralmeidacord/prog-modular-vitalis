@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import br.com.vitalis.exceptions.ConflitoException;
 import br.com.vitalis.exceptions.DadosInvalidosException;
+import br.com.vitalis.exceptions.QuartoSemVagasException;
 import br.com.vitalis.model.TipoQuarto;
 
 class InternacaoTest {
@@ -59,7 +60,7 @@ class InternacaoTest {
         internar(1, rafael, quarto, null);
 
         assertFalse(quarto.isDisponivel());
-        assertThrows(ConflitoException.class, () -> internar(2, lucas, quarto, null));
+        assertThrows(QuartoSemVagasException.class, () -> internar(2, lucas, quarto, null));
         assertEquals(1, quarto.getOcupados());
         assertFalse(lucas.isInternado());
         assertTrue(lucas.getHistoricoMedico().getAtendimentos().isEmpty());

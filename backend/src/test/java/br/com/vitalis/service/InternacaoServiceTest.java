@@ -2,15 +2,23 @@ package br.com.vitalis.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
 
 import br.com.vitalis.entity.Internacao;
 import br.com.vitalis.entity.Profissional;
 import br.com.vitalis.entity.Quarto;
 import br.com.vitalis.exceptions.ConflitoException;
+import br.com.vitalis.exceptions.QuartoSemVagasException;
 import br.com.vitalis.model.CadastroInternacao;
 import br.com.vitalis.model.CadastroPaciente;
 import br.com.vitalis.model.CadastroProfissional;
@@ -65,9 +73,42 @@ class InternacaoServiceTest {
 
         internar(paciente("703.000.000-01"), profissional, quarto);
 
-        assertThrows(ConflitoException.class, () -> internar(segundoPaciente, profissional, quarto));
+        assertThrows(QuartoSemVagasException.class, () -> internar(segundoPaciente, profissional, quarto));
         assertEquals(1, quartos.buscar(quarto.getId()).getOcupados());
         assertEquals(0, pacientes.listarInternacoes(segundoPaciente).size());
+    }
+
+    /**
+     * Duas internações disputam a última vaga ao mesmo tempo: só uma é gravada. A outra é recusada pela regra
+     * de lotação ou, se as transações se cruzarem, pelo conflito de escrita no documento do quarto.
+     */
+    @Test
+    void apenasUmPacienteOcupaUltimaVagaEmSolicitacoesConcorrentes() throws Exception {
+        long profissional = profissional("CRM SVC-7");
+        Quarto quarto = quarto("SVC-407", TipoQuarto.ISOLAMENTO, 1);
+        long primeiro = paciente("707.000.000-01");
+        long segundo = paciente("707.000.000-02");
+        var prontos = new CountDownLatch(2);
+        var inicio = new CountDownLatch(1);
+        var executor = Executors.newFixedThreadPool(2);
+
+        try {
+            var primeira = executor.submit(tentativaDeInternacao(primeiro, profissional, quarto, prontos, inicio));
+            var segunda = executor.submit(tentativaDeInternacao(segundo, profissional, quarto, prontos, inicio));
+            assertTrue(prontos.await(5, TimeUnit.SECONDS));
+            inicio.countDown();
+
+            boolean primeiroInternado = primeira.get(10, TimeUnit.SECONDS);
+            boolean segundoInternado = segunda.get(10, TimeUnit.SECONDS);
+            assertTrue(primeiroInternado ^ segundoInternado);
+            Quarto gravado = quartos.buscar(quarto.getId());
+            assertEquals(1, gravado.getOcupados());
+            assertEquals(0, gravado.getDisponiveis());
+            assertEquals(1, internacoes.listar(null, null, quarto.getId()).size());
+            assertTrue(pacientes.listarInternacoes(primeiroInternado ? segundo : primeiro).isEmpty());
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test
@@ -94,6 +135,20 @@ class InternacaoServiceTest {
     private long paciente(String cpf) {
         return pacientes.cadastrar(new CadastroPaciente("Paciente " + cpf, cpf, null, null, null, null, null))
                 .getId();
+    }
+
+    private Callable<Boolean> tentativaDeInternacao(long paciente, long profissional, Quarto quarto,
+            CountDownLatch prontos, CountDownLatch inicio) {
+        return () -> {
+            prontos.countDown();
+            assertTrue(inicio.await(5, TimeUnit.SECONDS));
+            try {
+                internar(paciente, profissional, quarto);
+                return true;
+            } catch (ConflitoException | DataAccessException exception) {
+                return false;
+            }
+        };
     }
 
     private Internacao internar(long paciente, long profissional, Quarto quarto) {

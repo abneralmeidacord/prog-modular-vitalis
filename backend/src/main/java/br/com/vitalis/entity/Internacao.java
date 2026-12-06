@@ -21,7 +21,7 @@ public class Internacao extends Atendimento {
     private volatile LocalDateTime dataEfetivaAlta;
 
     private Internacao(long id, Paciente paciente, Profissional profissional, Quarto quarto,
-                       LocalDateTime dataEntrada, LocalDate dataPrevistaAlta, String observacao) {
+            LocalDateTime dataEntrada, LocalDate dataPrevistaAlta, String observacao) {
         super(id, paciente, profissional, observacao);
         this.quarto = quarto;
         this.dataEntrada = Validacao.obrigatorio(dataEntrada, "Data de entrada");
@@ -32,11 +32,13 @@ public class Internacao extends Atendimento {
     }
 
     /**
-     * Interna o paciente: confere os estados de paciente, profissional e quarto, ocupa um leito
-     * e registra o atendimento no histórico do paciente. Nada é alterado se alguma regra falhar.
+     * Interna o paciente: confere os estados de paciente, profissional e quarto,
+     * ocupa um leito
+     * e registra o atendimento no histórico do paciente. Nada é alterado se alguma
+     * regra falhar.
      */
     public static Internacao internar(long id, Paciente paciente, Profissional profissional, Quarto quarto,
-                                      LocalDateTime dataEntrada, LocalDate dataPrevistaAlta, String observacao) {
+            LocalDateTime dataEntrada, LocalDate dataPrevistaAlta, String observacao) {
         Validacao.obrigatorio(paciente, "Paciente");
         Validacao.obrigatorio(profissional, "Profissional responsável");
         Validacao.obrigatorio(quarto, "Quarto");
@@ -46,13 +48,11 @@ public class Internacao extends Atendimento {
                     throw new ConflitoException("Paciente inativo não pode ser internado.");
                 }
                 if (paciente.isInternado()) {
-                    throw new ConflitoException("O paciente " + paciente.getNome() + " já possui uma internação ativa.");
+                    throw new ConflitoException(
+                            "O paciente " + paciente.getNome() + " já possui uma internação ativa.");
                 }
                 if (!profissional.isDisponivel()) {
                     throw new ConflitoException("O profissional " + profissional.getNome() + " está indisponível.");
-                }
-                if (!quarto.isDisponivel()) {
-                    throw new ConflitoException("O quarto " + quarto.getNumero() + " não tem leito disponível.");
                 }
                 Internacao internacao = new Internacao(id, paciente, profissional, quarto, dataEntrada,
                         dataPrevistaAlta, observacao);

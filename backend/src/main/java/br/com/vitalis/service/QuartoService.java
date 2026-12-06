@@ -1,6 +1,7 @@
 package br.com.vitalis.service;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,8 +68,10 @@ public class QuartoService {
 
     @Transactional(readOnly = true)
     public List<Quarto> listarDisponiveis() {
+        Predicate<Quarto> temVaga = Quarto::isDisponivel;
+
         return listar().stream()
-            .filter(Quarto::isDisponivel)
+            .filter(temVaga)
             .toList();
     }
 

@@ -8,7 +8,7 @@ import RequestStatus from '../../components/RequestStatus/RequestStatus';
 import StatusBadge from '../../components/StatusBadge/StatusBadge';
 import Timeline from '../../components/Timeline/Timeline';
 import { useApi } from '../../lib/api';
-import { formatarData, iniciais, statusConsulta } from '../../lib/format';
+import { formatarData, iniciais, statusConsulta, formatarDataHora } from '../../lib/format';
 import styles from '../../styles/PageContent.module.css';
 
 export default function FichaPaciente() {
@@ -33,7 +33,13 @@ export default function FichaPaciente() {
         key: 'internacao-' + internacao.id,
         when: internacao.dataEntrada,
         title: 'Internação · Quarto ' + internacao.quarto.numero,
-        description: internacao.observacoes.join(' · ') || (internacao.ativa ? 'Em internação' : 'Encerrada'),
+        date: 'Entrada em ' + formatarDataHora(internacao.dataEntrada),
+        description: [
+          internacao.dataEfetivaAlta
+            ? 'Alta em ' + formatarDataHora(internacao.dataEfetivaAlta)
+            : 'Em internação',
+          ...internacao.observacoes,
+        ].join(' · '),
       })),
     ].sort((a, b) => b.when.localeCompare(a.when)),
   };
@@ -65,7 +71,10 @@ export default function FichaPaciente() {
           <article className="surface">
             <CardHeader title="Histórico de atendimentos" description="Consultas e internações vinculadas ao paciente" />
             <RequestStatus request={historico} empty="Nenhum atendimento registrado." />
-            <Timeline events={historico.data.map(event => ({ ...event, date: formatarData(event.when) }))} />
+            <Timeline events={historico.data.map(event => ({
+              ...event,
+              date: event.date ?? formatarData(event.when),
+            }))} />
           </article>
         </div>
       )}

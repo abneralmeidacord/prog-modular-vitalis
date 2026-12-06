@@ -68,6 +68,9 @@ class InternacaoApiTest {
         api.perform(get("/quartos/" + quarto))
                 .andExpect(jsonPath("$.ocupados").value(0))
                 .andExpect(jsonPath("$.disponivel").value(true));
+        api.perform(get("/quartos/disponiveis"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.numero == '901')].ocupados").value(0));
         api.perform(get("/pacientes/" + rafael))
                 .andExpect(jsonPath("$.internado").value(false));
         api.perform(get("/pacientes/" + rafael + "/internacoes"))

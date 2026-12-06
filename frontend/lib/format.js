@@ -22,6 +22,13 @@ export function formatarData(data) {
   return data ? data.slice(0, 10).split('-').reverse().join('/') : '—';
 }
 
+export function formatarDataHora(valor) {
+  if (!valor) return '-';
+
+  const [data, hora] = valor.split('T');
+  return `${formatarData(data)} às ${hora.slice(0, 5)}`;
+}
+
 export function calcularOcupacao(quartos) {
   const capacidade = quartos.reduce((total, quarto) => total + quarto.capacidade, 0);
   const ocupados = quartos.reduce((total, quarto) => total + quarto.ocupados, 0);

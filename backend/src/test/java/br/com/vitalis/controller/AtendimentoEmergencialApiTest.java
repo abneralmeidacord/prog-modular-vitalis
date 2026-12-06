@@ -17,7 +17,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class EmergenciaApiTest {
+class AtendimentoEmergencialApiTest {
     @Autowired
     private MockMvc api;
 
@@ -26,15 +26,18 @@ class EmergenciaApiTest {
         long paciente = paciente("Lucas Emergencia", "901.000.000-01");
         long profissional = profissional("CRM EMG-1", true);
 
-        String caminho = registrar(paciente, profissional, "CRITICA", ", \"observacoes\": \"Dor torácica\"")
+        String caminho = registrar(paciente, profissional, "CRITICA")
                 .andExpect(status().isCreated())
                 .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.prioridade").value("CRITICA"))
                 .andExpect(jsonPath("$.status").value("AGUARDANDO_AVALIACAO"))
                 .andExpect(jsonPath("$.paciente.id").value(paciente))
                 .andExpect(jsonPath("$.profissional.registro").value("CRM EMG-1"))
-                .andExpect(jsonPath("$.observacoes[0]").value("Dor torácica"))
                 .andReturn().getResponse().getHeader("Location");
+        api.perform(post(caminho + "/observacoes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"texto\": \"Dor torácica\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.observacoes[0]").value("Dor torácica"));
 
         api.perform(patch(caminho + "/concluir"))
                 .andExpect(status().isConflict());
@@ -64,11 +67,11 @@ class EmergenciaApiTest {
     @Test
     void listaAFilaPorPrioridade() throws Exception {
         long profissional = profissional("CRM EMG-2", true);
-        registrar(paciente("Fila Baixa", "902.000.000-01"), profissional, "BAIXA", "")
+        registrar(paciente("Fila Baixa", "902.000.000-01"), profissional, "BAIXA")
                 .andExpect(status().isCreated());
-        registrar(paciente("Fila Critica", "902.000.000-02"), profissional, "CRITICA", "")
+        registrar(paciente("Fila Critica", "902.000.000-02"), profissional, "CRITICA")
                 .andExpect(status().isCreated());
-        registrar(paciente("Fila Alta", "902.000.000-03"), profissional, "ALTA", "")
+        registrar(paciente("Fila Alta", "902.000.000-03"), profissional, "ALTA")
                 .andExpect(status().isCreated());
 
         api.perform(get("/emergencias").param("status", "AGUARDANDO_AVALIACAO"))
@@ -83,31 +86,31 @@ class EmergenciaApiTest {
         long disponivel = profissional("CRM EMG-3", true);
         long indisponivel = profissional("CRM EMG-4", false);
 
-        registrar(paciente, disponivel, null, "")
+        registrar(paciente, disponivel, null)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Preencha o campo Prioridade."));
-        registrar(9999, disponivel, "ALTA", "")
+                .andExpect(jsonPath("$.detail").value("Paciente, profissional e prioridade são obrigatórios."));
+        registrar(9999, disponivel, "ALTA")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Paciente 9999 não encontrado."));
-        registrar(paciente, indisponivel, "ALTA", "")
-                .andExpect(status().isConflict());
+        registrar(paciente, indisponivel, "ALTA")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("O profissional selecionado não está disponível."));
         api.perform(patch("/pacientes/" + paciente + "/situacao").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"ativo\": false}"))
                 .andExpect(status().isOk());
-        registrar(paciente, disponivel, "ALTA", "")
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Paciente inativo não pode ser atendido na emergência."));
+        registrar(paciente, disponivel, "ALTA")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Não é possível registrar emergência para paciente inativo."));
         api.perform(get("/emergencias/9999"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.detail").value("Emergência 9999 não encontrada."));
+                .andExpect(jsonPath("$.detail").value("Atendimento emergencial 9999 não encontrado."));
     }
 
-    private ResultActions registrar(long paciente, long profissional, String prioridade, String outrosCampos)
-            throws Exception {
+    private ResultActions registrar(long paciente, long profissional, String prioridade) throws Exception {
         String valorPrioridade = prioridade == null ? "null" : "\"" + prioridade + "\"";
         String corpo = """
-                {"pacienteId": %d, "profissionalId": %d, "prioridade": %s%s}
-                """.formatted(paciente, profissional, valorPrioridade, outrosCampos);
+                {"pacienteId": %d, "profissionalId": %d, "prioridade": %s}
+                """.formatted(paciente, profissional, valorPrioridade);
         return api.perform(post("/emergencias").contentType(MediaType.APPLICATION_JSON).content(corpo));
     }
 

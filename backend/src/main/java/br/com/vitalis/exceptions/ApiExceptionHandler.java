@@ -7,16 +7,16 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import br.com.vitalis.controller.AtendimentoEmergencialController;
 import br.com.vitalis.controller.CirurgiaController;
 import br.com.vitalis.controller.ConsultaController;
-import br.com.vitalis.controller.EmergenciaController;
 import br.com.vitalis.controller.InternacaoController;
 import br.com.vitalis.controller.PacienteController;
 import br.com.vitalis.controller.ProfissionalController;
 import br.com.vitalis.controller.SalaController;
 
 @RestControllerAdvice(assignableTypes = {ConsultaController.class, InternacaoController.class,
-        PacienteController.class, ProfissionalController.class, EmergenciaController.class,
+        AtendimentoEmergencialController.class, PacienteController.class, ProfissionalController.class,
         CirurgiaController.class, SalaController.class})
 public class ApiExceptionHandler {
     @ExceptionHandler(DadosInvalidosException.class)

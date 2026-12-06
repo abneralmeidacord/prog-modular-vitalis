@@ -1,5 +1,6 @@
 package br.com.vitalis.entity;
 
+import br.com.vitalis.exceptions.QuartoSemVagasException;
 import br.com.vitalis.model.TipoQuarto;
 
 public class Quarto {
@@ -55,9 +56,8 @@ public class Quarto {
 
     public synchronized void ocupar() {
         if (!isDisponivel()) {
-            throw new IllegalStateException(
-                "Quarto sem leitos disponíveis.");
-        }
+        throw new QuartoSemVagasException(numero);
+    }
         ocupados++;
     }
 
