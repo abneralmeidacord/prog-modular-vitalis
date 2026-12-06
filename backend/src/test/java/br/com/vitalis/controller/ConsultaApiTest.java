@@ -1,5 +1,6 @@
 package br.com.vitalis.controller;
 
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -14,6 +15,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import br.com.vitalis.exceptions.AtendimentoIndisponivelException;
+import br.com.vitalis.exceptions.ProfissionalIncompativelException;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -109,7 +114,9 @@ class ConsultaApiTest {
                           "especialidade": "Cardiologia"
                         }
                         """.formatted(cadastrarPaciente("12345678909"), clinicoId)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(resultado -> assertInstanceOf(
+                        ProfissionalIncompativelException.class, resultado.getResolvedException()));
 
         long especialistaId = cadastrarEspecialista();
 
@@ -126,7 +133,10 @@ class ConsultaApiTest {
                           "especialidade": "Neurologia"
                         }
                         """.formatted(cadastrarPaciente("12345678910"), especialistaId)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("A especialidade da consulta não corresponde à área do profissional."))
+                .andExpect(resultado -> assertInstanceOf(
+                        ProfissionalIncompativelException.class, resultado.getResolvedException()));
     }
 
     @Test
@@ -210,18 +220,100 @@ class ConsultaApiTest {
     void impedeDoisAgendamentosParaOMesmoProfissionalEHorario() throws Exception {
         long clinicoId = cadastrarClinico();
         long pacienteId = cadastrarPaciente("12345678912");
-        String dados = """
-                {"tipo":"ROTINA","pacienteId":%d,"profissionalId":%d,
-                 "data":"2026-11-13","horario":"09:00","motivo":"Retorno"}
-                """.formatted(pacienteId, clinicoId);
+        long outroPacienteId = cadastrarPaciente("12345678913");
 
-        api.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON).content(dados))
-                .andExpect(status().isCreated());
-        api.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON).content(dados))
-                .andExpect(status().isConflict());
-        api.perform(get("/consultas").param("pacienteId", String.valueOf(pacienteId)))
+        criarConsulta(pacienteId, clinicoId, "09:00");
+        agendarConsulta(outroPacienteId, clinicoId, "09:00")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("O profissional já possui um atendimento neste horário."))
+                .andExpect(resultado -> assertInstanceOf(
+                        AtendimentoIndisponivelException.class, resultado.getResolvedException()));
+        api.perform(get("/consultas").param("pacienteId", String.valueOf(outroPacienteId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void impedeDoisAgendamentosParaOMesmoPacienteComProfissionaisDiferentes() throws Exception {
+        long pacienteId = cadastrarPaciente("12345678914");
+        long outroClinicoId = cadastrarClinico();
+        criarConsulta(pacienteId, cadastrarClinico(), "09:00");
+
+        agendarConsulta(pacienteId, outroClinicoId, "09:00")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("O paciente já possui um atendimento neste horário."))
+                .andExpect(resultado -> assertInstanceOf(
+                        AtendimentoIndisponivelException.class, resultado.getResolvedException()));
+        criarConsulta(pacienteId, outroClinicoId, "09:30");
+    }
+
+    @Test
+    void rejeitaProfissionalIndisponivel() throws Exception {
+        long pacienteId = cadastrarPaciente("12345678915");
+        long profissionalId = cadastrarProfissional("CLINICO_GERAL", ", \"disponivel\": false");
+
+        agendarConsulta(pacienteId, profissionalId, "09:00")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("O profissional selecionado não está disponível."))
+                .andExpect(resultado -> assertInstanceOf(
+                        AtendimentoIndisponivelException.class, resultado.getResolvedException()));
+    }
+
+    @Test
+    void reagendaSemConflitarConsigoEMantemHorarioAposTentativaRejeitada() throws Exception {
+        long pacienteId = cadastrarPaciente("12345678916");
+        long outroPacienteId = cadastrarPaciente("12345678917");
+        long clinicoId = cadastrarClinico();
+        String caminho = criarConsulta(pacienteId, clinicoId, "09:00");
+        criarConsulta(outroPacienteId, clinicoId, "10:00");
+        criarConsulta(pacienteId, cadastrarClinico(), "11:00");
+
+        reagendar(caminho, "09:00").andExpect(status().isOk());
+        reagendar(caminho, "10:00")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("O profissional já possui um atendimento neste horário."));
+        reagendar(caminho, "11:00")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("O paciente já possui um atendimento neste horário."));
+        api.perform(get(caminho))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.consulta.horario").value("09:00:00"));
+
+        reagendar(caminho, "12:00")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.consulta.horario").value("12:00:00"));
+        criarConsulta(outroPacienteId, clinicoId, "09:00");
+        agendarConsulta(outroPacienteId, clinicoId, "12:00").andExpect(status().isConflict());
+    }
+
+    @Test
+    void liberaHorarioAposCancelamentoOuNaoComparecimento() throws Exception {
+        long pacienteId = cadastrarPaciente("12345678918");
+        long clinicoId = cadastrarClinico();
+        String cancelada = criarConsulta(pacienteId, clinicoId, "09:00");
+        api.perform(patch(cancelada + "/cancelar")).andExpect(status().isOk());
+        String ausente = criarConsulta(pacienteId, clinicoId, "09:00");
+        api.perform(patch(ausente + "/nao-compareceu")).andExpect(status().isOk());
+        criarConsulta(pacienteId, clinicoId, "09:00");
+    }
+
+    private String criarConsulta(long pacienteId, long profissionalId, String horario) throws Exception {
+        return agendarConsulta(pacienteId, profissionalId, horario)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+    }
+
+    private ResultActions agendarConsulta(long pacienteId, long profissionalId, String horario) throws Exception {
+        return api.perform(post("/consultas").contentType(MediaType.APPLICATION_JSON).content("""
+                {"tipo":"ROTINA","pacienteId":%d,"profissionalId":%d,
+                 "data":"2026-11-13","horario":"%s","motivo":"Retorno"}
+                """.formatted(pacienteId, profissionalId, horario)));
+    }
+
+    private ResultActions reagendar(String caminho, String horario) throws Exception {
+        return api.perform(patch(caminho + "/reagendar").contentType(MediaType.APPLICATION_JSON).content("""
+                {"data":"2026-11-13","horario":"%s"}
+                """.formatted(horario)));
     }
 
     private long cadastrarPaciente(String cpf) throws Exception {

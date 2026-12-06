@@ -1,5 +1,7 @@
 package br.com.vitalis.service;
 
+import static br.com.vitalis.service.AgendaService.Modalidade.CONSULTA;
+
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,26 +15,30 @@ import br.com.vitalis.entity.ConsultaEspecializada;
 import br.com.vitalis.entity.ConsultaRotina;
 import br.com.vitalis.entity.Especialista;
 import br.com.vitalis.entity.Profissional;
-import br.com.vitalis.exceptions.ConsultaConflitoException;
 import br.com.vitalis.exceptions.ConsultaNaoEncontradaException;
 import br.com.vitalis.exceptions.DadosInvalidosException;
+import br.com.vitalis.exceptions.ProfissionalIncompativelException;
 import br.com.vitalis.model.ConcluirConsultaRequest;
 import br.com.vitalis.model.ConsultaRegistrada;
 import br.com.vitalis.model.CriarConsultaRequest;
+import br.com.vitalis.model.PeriodoAgenda;
 import br.com.vitalis.model.ReagendarConsultaRequest;
-import br.com.vitalis.model.StatusAtendimento;
 import br.com.vitalis.model.Validacao;
+import br.com.vitalis.service.AgendaService.Referencia;
 
 @Service
 public class ConsultaService {
     private final ProfissionalService profissionalService;
     private final PacienteService pacienteService;
+    private final AgendaService agenda;
     private final Map<Long, Consulta> consultas = new LinkedHashMap<>();
     private long proximoId = 1;
 
-    public ConsultaService(ProfissionalService profissionalService, PacienteService pacienteService) {
+    public ConsultaService(ProfissionalService profissionalService, PacienteService pacienteService,
+                           AgendaService agenda) {
         this.profissionalService = profissionalService;
         this.pacienteService = pacienteService;
+        this.agenda = agenda;
     }
 
     public synchronized ConsultaRegistrada cadastrar(CriarConsultaRequest request) {
@@ -49,11 +55,13 @@ public class ConsultaService {
             case ESPECIALIZADA -> criarConsultaEspecializada(request, profissional);
         };
 
-        validarHorario(profissional.getId(), consulta.getDataHoraInicio(), null);
-        long id = proximoId++;
-        consultas.put(id, consulta);
-
-        return registrar(id, consulta);
+        long id = proximoId;
+        PeriodoAgenda periodo = PeriodoAgenda.pontual(consulta.getDataHoraInicio());
+        return agenda.reservar(new Referencia(CONSULTA, id), consulta.getPacienteId(), profissional, periodo, () -> {
+            consultas.put(id, consulta);
+            proximoId++;
+            return registrar(id, consulta);
+        });
     }
 
     public synchronized List<ConsultaRegistrada> listar(Long pacienteId) {
@@ -84,11 +92,12 @@ public class ConsultaService {
         }
 
         Consulta consulta = exigirConsulta(id);
-        if (request.data() != null && request.horario() != null) {
-            validarHorario(consulta.getProfissional().getId(), LocalDateTime.of(request.data(), request.horario()), consulta);
-        }
-        consulta.reagendar(request.data(), request.horario());
-        return registrar(id, consulta);
+        LocalDateTime novoInicio = consulta.validarReagendamento(request.data(), request.horario());
+        return agenda.reservar(new Referencia(CONSULTA, id), consulta.getPacienteId(),
+                consulta.getProfissional(), PeriodoAgenda.pontual(novoInicio), () -> {
+                    consulta.reagendar(request.data(), request.horario());
+                    return registrar(id, consulta);
+                });
     }
 
     public synchronized ConsultaRegistrada realizar(long id) {
@@ -113,25 +122,18 @@ public class ConsultaService {
 
     public synchronized ConsultaRegistrada cancelar(long id) {
         Consulta consulta = exigirConsulta(id);
-        consulta.cancelar();
-        return registrar(id, consulta);
+        return agenda.liberar(new Referencia(CONSULTA, id), () -> {
+            consulta.cancelar();
+            return registrar(id, consulta);
+        });
     }
 
     public synchronized ConsultaRegistrada registrarNaoComparecimento(long id) {
         Consulta consulta = exigirConsulta(id);
-        consulta.registrarNaoComparecimento();
-        return registrar(id, consulta);
-    }
-
-    private void validarHorario(long profissionalId, LocalDateTime horario, Consulta reagendada) {
-        boolean ocupado = consultas.values().stream()
-                .filter(consulta -> consulta != reagendada && consulta.getProfissional().getId() == profissionalId)
-                .filter(consulta -> consulta.getStatus() != StatusAtendimento.CANCELADO
-                        && consulta.getStatus() != StatusAtendimento.NAO_COMPARECEU)
-                .anyMatch(consulta -> consulta.getDataHoraInicio().equals(horario));
-        if (ocupado) {
-            throw new ConsultaConflitoException("O profissional já possui uma consulta neste horário.");
-        }
+        return agenda.liberar(new Referencia(CONSULTA, id), () -> {
+            consulta.registrarNaoComparecimento();
+            return registrar(id, consulta);
+        });
     }
 
     private Consulta criarConsultaRotina(
@@ -139,7 +141,7 @@ public class ConsultaService {
             Profissional profissional) {
 
         if (!(profissional instanceof ClinicoGeral clinico)) {
-            throw new ConsultaConflitoException(
+            throw new ProfissionalIncompativelException(
                     "Consulta de rotina exige um clínico geral.");
         }
 
@@ -156,7 +158,7 @@ public class ConsultaService {
             Profissional profissional) {
 
         if (!(profissional instanceof Especialista especialista)) {
-            throw new ConsultaConflitoException(
+            throw new ProfissionalIncompativelException(
                     "Consulta especializada exige um especialista.");
         }
 

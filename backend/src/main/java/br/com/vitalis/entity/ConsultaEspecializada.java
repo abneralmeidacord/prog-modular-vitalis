@@ -3,7 +3,7 @@ package br.com.vitalis.entity;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-import br.com.vitalis.exceptions.ConsultaConflitoException;
+import br.com.vitalis.exceptions.ProfissionalIncompativelException;
 import br.com.vitalis.model.Validacao;
 
 public class ConsultaEspecializada extends Consulta {
@@ -16,7 +16,7 @@ public class ConsultaEspecializada extends Consulta {
                 Validacao.textoObrigatorio(especialidade, "Especialidade");
 
         if (!profissional.getArea().equalsIgnoreCase(this.especialidade)) {
-            throw new ConsultaConflitoException(
+            throw new ProfissionalIncompativelException(
                     "A especialidade da consulta não corresponde à área do profissional.");
         }
     }
