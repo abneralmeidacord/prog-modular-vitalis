@@ -11,13 +11,14 @@ import br.com.vitalis.controller.AtendimentoEmergencialController;
 import br.com.vitalis.controller.CirurgiaController;
 import br.com.vitalis.controller.ConsultaController;
 import br.com.vitalis.controller.InternacaoController;
+import br.com.vitalis.controller.IndicadoresController;
 import br.com.vitalis.controller.PacienteController;
 import br.com.vitalis.controller.ProfissionalController;
 import br.com.vitalis.controller.SalaController;
 
 @RestControllerAdvice(assignableTypes = {ConsultaController.class, InternacaoController.class,
         AtendimentoEmergencialController.class, PacienteController.class, ProfissionalController.class,
-        CirurgiaController.class, SalaController.class})
+        CirurgiaController.class, SalaController.class, IndicadoresController.class})
 public class ApiExceptionHandler {
     @ExceptionHandler(DadosInvalidosException.class)
     public ProblemDetail tratarDadosInvalidos(DadosInvalidosException exception) {

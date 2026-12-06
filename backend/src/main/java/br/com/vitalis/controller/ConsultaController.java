@@ -17,6 +17,7 @@ import br.com.vitalis.model.ConcluirConsultaRequest;
 import br.com.vitalis.model.ConsultaRegistrada;
 import br.com.vitalis.model.CriarConsultaRequest;
 import br.com.vitalis.model.ReagendarConsultaRequest;
+import br.com.vitalis.model.StatusAtendimento;
 import br.com.vitalis.service.ConsultaService;
 
 @RestController
@@ -39,8 +40,11 @@ public class ConsultaController {
     }
 
     @GetMapping
-    public List<ConsultaRegistrada> listar(@RequestParam(name = "pacienteId", required = false) Long pacienteId) {
-        return service.listar(pacienteId);
+    public List<ConsultaRegistrada> listar(
+            @RequestParam(name = "pacienteId", required = false) Long pacienteId,
+            @RequestParam(name = "situacao", required = false) StatusAtendimento situacao,
+            @RequestParam(name = "profissionalId", required = false) Long profissionalId) {
+        return service.listar(pacienteId, situacao, profissionalId);
     }
 
     @GetMapping("/{id}")

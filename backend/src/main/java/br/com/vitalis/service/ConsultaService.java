@@ -2,6 +2,8 @@ package br.com.vitalis.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,7 @@ import br.com.vitalis.model.ConcluirConsultaRequest;
 import br.com.vitalis.model.ConsultaRegistrada;
 import br.com.vitalis.model.CriarConsultaRequest;
 import br.com.vitalis.model.ReagendarConsultaRequest;
+import br.com.vitalis.model.StatusAtendimento;
 import br.com.vitalis.model.Validacao;
 import br.com.vitalis.repository.ConsultaRepository;
 import br.com.vitalis.repository.SequenciaRepository;
@@ -65,13 +68,21 @@ public class ConsultaService {
     }
 
     @Transactional(readOnly = true)
-    public List<ConsultaRegistrada> listar(Long pacienteId) {
+    public List<ConsultaRegistrada> listar(Long pacienteId, StatusAtendimento situacao, Long profissionalId) {
         MapeadorDominio.Leitura leitura = mapeador.leitura();
-        List<ConsultaDocument> documentos = pacienteId == null
-                ? consultas.findAllByOrderByIdAsc()
-                : consultas.findByPacienteIdOrderByIdAsc(pacienteId);
+        Predicate<Consulta> criterio = consulta -> pacienteId == null || consulta.getPacienteId() == pacienteId;
+        if (situacao != null) {
+            criterio = criterio.and(consulta -> consulta.getStatus() == situacao);
+        }
+        if (profissionalId != null) {
+            criterio = criterio.and(consulta -> consulta.getProfissional().getId() == profissionalId);
+        }
+        Predicate<Consulta> filtro = criterio;
+        List<ConsultaDocument> documentos = consultas.findAllByOrderByIdAsc();
         return documentos.stream()
-                .map(documento -> registrar(documento.getId(), leitura.consulta(documento)))
+                .map(documento -> Map.entry(documento, leitura.consulta(documento)))
+                .filter(entrada -> filtro.test(entrada.getValue()))
+                .map(entrada -> registrar(entrada.getKey().getId(), entrada.getValue()))
                 .toList();
     }
 
