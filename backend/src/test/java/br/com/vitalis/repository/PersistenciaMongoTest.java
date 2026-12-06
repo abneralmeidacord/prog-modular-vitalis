@@ -133,7 +133,7 @@ class PersistenciaMongoTest {
                 paciente, profissional, data, LocalTime.of(9, 30), "Retorno", null));
         consultaService.confirmar(criada.id());
 
-        ConsultaRegistrada lida = consultaService.listar(paciente).get(0);
+        ConsultaRegistrada lida = consultaService.listar(paciente, null, null).get(0);
         assertEquals(criada.id(), lida.id());
         assertEquals(paciente, lida.consulta().getPacienteId());
         assertEquals(profissional, lida.consulta().getProfissional().getId());

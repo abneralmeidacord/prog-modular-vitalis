@@ -1,4 +1,4 @@
-const resources = new Set(['pacientes', 'profissionais', 'quartos', 'salas', 'consultas', 'internacoes', 'cirurgias']);
+const resources = new Set(['pacientes', 'profissionais', 'quartos', 'salas', 'consultas', 'internacoes', 'cirurgias', 'indicadores']);
 
 export default async function vitalisApi(req, res) {
   const [resource, ...segments] = req.query.path;

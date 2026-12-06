@@ -11,10 +11,16 @@ const prioridades = ['CRITICA', 'ALTA', 'MODERADA', 'BAIXA'];
 export default function Emergencias() {
   const [filtroPrioridade, setFiltroPrioridade] = useState('');
   const [filtroStatus, setFiltroStatus] = useState('');
+  const [filtroPaciente, setFiltroPaciente] = useState('');
+  const [filtroProfissional, setFiltroProfissional] = useState('');
   const [atualizacao, setAtualizacao] = useState(0);
+  const pacientes = useApi('/pacientes');
+  const profissionais = useApi('/profissionais');
   const query = new URLSearchParams();
   if (filtroPrioridade) query.set('prioridade', filtroPrioridade);
   if (filtroStatus) query.set('status', filtroStatus);
+  if (filtroPaciente) query.set('pacienteId', filtroPaciente);
+  if (filtroProfissional) query.set('profissionalId', filtroProfissional);
   const request = useApi('/emergencias' + '?' + (query.size ? query.toString() + '&' : '') + '_=' + atualizacao);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(0);
@@ -50,6 +56,18 @@ export default function Emergencias() {
             <option value="AGUARDANDO_AVALIACAO">Aguardando avaliação</option>
             <option value="EM_ANDAMENTO">Em andamento</option>
             <option value="CONCLUIDO">Concluído</option>
+          </select>
+        </label>
+        <label>Paciente
+          <select value={filtroPaciente} onChange={e => setFiltroPaciente(e.target.value)}>
+            <option value="">Todos</option>
+            {(pacientes.data || []).map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
+          </select>
+        </label>
+        <label>Profissional responsável
+          <select value={filtroProfissional} onChange={e => setFiltroProfissional(e.target.value)}>
+            <option value="">Todos</option>
+            {(profissionais.data || []).map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
           </select>
         </label>
       </div>
