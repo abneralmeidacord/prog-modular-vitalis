@@ -9,11 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
 import br.com.vitalis.exceptions.ConflitoException;
 import br.com.vitalis.exceptions.DadosInvalidosException;
+import br.com.vitalis.exceptions.QuartoSemVagasException;
 import br.com.vitalis.model.CadastroInternacao;
 import br.com.vitalis.model.CadastroPaciente;
 import br.com.vitalis.model.CadastroProfissional;
@@ -67,7 +72,7 @@ class InternacaoTest {
         internar(1, rafael, quarto, null);
 
         assertFalse(quarto.isDisponivel());
-        assertThrows(ConflitoException.class, () -> internar(2, lucas, quarto, null));
+        assertThrows(QuartoSemVagasException.class, () -> internar(2, lucas, quarto, null));
         assertEquals(1, quarto.getOcupados());
         assertFalse(lucas.isInternado());
         assertTrue(lucas.getHistoricoMedico().getAtendimentos().isEmpty());
@@ -175,7 +180,52 @@ class InternacaoTest {
 
         s.internar(s.paciente("403.000.000-01"), quarto);
 
-        assertThrows(ConflitoException.class, () -> s.internar(s.paciente("403.000.000-02"), quarto));
+        long segundoPaciente = s.paciente("403.000.000-02");
+        assertThrows(QuartoSemVagasException.class, () -> s.internar(segundoPaciente, quarto));
+        assertEquals(1, quarto.getOcupados());
+        assertTrue(s.pacientes.listarInternacoes(segundoPaciente).isEmpty());
+    }
+
+    @Test
+    void apenasUmPacienteOcupaUltimaVagaEmSolicitacoesConcorrentes() throws Exception {
+        Servicos s = new Servicos();
+        Quarto quarto = s.quarto("407", TipoQuarto.ISOLAMENTO, 1);
+        long primeiro = s.paciente("407.000.000-01");
+        long segundo = s.paciente("407.000.000-02");
+        var prontos = new CountDownLatch(2);
+        var inicio = new CountDownLatch(1);
+        var executor = Executors.newFixedThreadPool(2);
+
+        try {
+            var primeira = executor.submit(tentativaDeInternacao(s, primeiro, quarto, prontos, inicio));
+            var segunda = executor.submit(tentativaDeInternacao(s, segundo, quarto, prontos, inicio));
+            assertTrue(prontos.await(5, TimeUnit.SECONDS));
+            inicio.countDown();
+
+            boolean primeiroInternado = primeira.get(5, TimeUnit.SECONDS);
+            boolean segundoInternado = segunda.get(5, TimeUnit.SECONDS);
+            assertTrue(primeiroInternado ^ segundoInternado);
+            assertEquals(1, quarto.getOcupados());
+            assertEquals(0, quarto.getDisponiveis());
+            assertEquals(1, s.internacoes.listar(null, null, quarto.getId()).size());
+            assertTrue(s.pacientes.listarInternacoes(primeiroInternado ? segundo : primeiro).isEmpty());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private static Callable<Boolean> tentativaDeInternacao(Servicos s, long paciente, Quarto quarto,
+            CountDownLatch prontos, CountDownLatch inicio) {
+        return () -> {
+            prontos.countDown();
+            assertTrue(inicio.await(5, TimeUnit.SECONDS));
+            try {
+                s.internar(paciente, quarto);
+                return true;
+            } catch (QuartoSemVagasException exception) {
+                return false;
+            }
+        };
     }
 
     @Test
