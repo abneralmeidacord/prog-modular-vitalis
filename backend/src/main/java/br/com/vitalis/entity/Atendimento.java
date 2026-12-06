@@ -44,6 +44,14 @@ public abstract class Atendimento {
         observacoes.add(Validacao.textoObrigatorio(texto, "Observação"));
     }
 
+    /** Recarrega as observações gravadas no banco, sem repetir as validações de registro. */
+    protected void restaurarObservacoes(List<String> gravadas) {
+        observacoes.clear();
+        if (gravadas != null) {
+            observacoes.addAll(gravadas);
+        }
+    }
+
     @JsonIgnore
     public abstract LocalDateTime getDataHoraInicio();
 }

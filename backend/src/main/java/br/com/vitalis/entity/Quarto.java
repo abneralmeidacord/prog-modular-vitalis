@@ -42,6 +42,17 @@ public class Quarto {
         this.ocupados = 0;
     }
 
+    /** Recria um quarto gravado no banco com a ocupação salva. */
+    public static Quarto restaurar(Long id, String numero, String andar, TipoQuarto tipo, int capacidade,
+                                   int ocupados) {
+        Quarto quarto = new Quarto(id, numero, andar, tipo, capacidade);
+        if (ocupados < 0 || ocupados > capacidade) {
+            throw new IllegalStateException("Ocupação gravada inválida para o quarto " + numero + ".");
+        }
+        quarto.ocupados = ocupados;
+        return quarto;
+    }
+
     public synchronized void ocupar() {
         if (!isDisponivel()) {
             throw new IllegalStateException(
