@@ -11,7 +11,7 @@ services:
     # Replica set de um nó, necessário para as transações do backend.
     command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
     ports:
-      - "27017:27017"
+      - "${VITALIS_MONGODB_PORT:-27017}:27017"
     volumes:
       - vitalis-mongodb:/data/db
     healthcheck:
@@ -31,7 +31,7 @@ services:
       # Sobrepõe o vitalis.mongodb.uri do application.properties.
       VITALIS_MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/vitalis?directConnection=true}
     ports:
-      - "8080:8080"
+      - "${VITALIS_BACKEND_PORT:-8080}:8080"
     depends_on:
       mongodb:
         condition: service_healthy
@@ -44,7 +44,7 @@ services:
       # O frontend encaminha /api/vitalis para o backend pela rede interna do Docker.
       VITALIS_API_URL: http://backend:8080
     ports:
-      - "3000:3000"
+      - "${VITALIS_FRONTEND_PORT:-3000}:3000"
     depends_on:
       - backend
     restart: unless-stopped
