@@ -1,4 +1,4 @@
-const resources = new Set(['pacientes', 'profissionais', 'quartos', 'consultas', 'internacoes']);
+const resources = new Set(['pacientes', 'profissionais', 'quartos', 'salas', 'consultas', 'internacoes', 'cirurgias']);
 
 export default async function vitalisApi(req, res) {
   const [resource, ...segments] = req.query.path;
@@ -10,7 +10,12 @@ export default async function vitalisApi(req, res) {
   const { method } = req;
   const rotaAlta = resource === 'internacoes' && segments.length === 2 &&
     /^\d+$/.test(segments[0]) && segments[1] === 'alta';
-  const allowedMethods = rotaAlta ? ['GET', 'POST', 'PATCH'] : ['GET', 'POST'];
+  const rotaCirurgia = resource === 'cirurgias' && segments.length === 2 &&
+    /^\d+$/.test(segments[0]) && ['iniciar', 'concluir', 'cancelar'].includes(segments[1]);
+  const rotaObservacaoCirurgia = resource === 'cirurgias' && segments.length === 2 &&
+    /^\d+$/.test(segments[0]) && ['observacoes-pre-operatorias', 'observacoes-pos-operatorias'].includes(segments[1]);
+  const allowedMethods = rotaAlta || rotaCirurgia ? ['GET', 'POST', 'PATCH']
+    : rotaObservacaoCirurgia ? ['GET', 'POST', 'PUT'] : ['GET', 'POST'];
   if (!allowedMethods.includes(method)) {
     res.setHeader('Allow', allowedMethods.join(', '));
     return res.status(405).json({ detail: 'Método não permitido.' });
@@ -23,7 +28,7 @@ export default async function vitalisApi(req, res) {
   try {
     const upstream = await fetch(endpoint, {
       method,
-      ...(method === 'POST' || (method === 'PATCH' && req.body != null) ? {
+      ...(method === 'POST' || ((method === 'PATCH' || method === 'PUT') && req.body != null) ? {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(req.body),
       } : {}),

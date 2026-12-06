@@ -22,6 +22,7 @@ import br.com.vitalis.entity.Sala;
 import br.com.vitalis.exceptions.ConflitoException;
 import br.com.vitalis.exceptions.DadosInvalidosException;
 import br.com.vitalis.exceptions.RecursoNaoEncontradoException;
+import br.com.vitalis.exceptions.ProfissionalIncompativelException;
 import br.com.vitalis.mapper.MapeadorDominio;
 import br.com.vitalis.model.CadastroCirurgia;
 import br.com.vitalis.model.InicioAtendimento;
@@ -60,7 +61,7 @@ public class CirurgiaService {
         Profissional profissional = leitura.profissional(Validacao.obrigatorio(cadastro.cirurgiaoId(), "Cirurgião"));
         Sala sala = leitura.sala(Validacao.obrigatorio(cadastro.salaId(), "Sala"));
         if (!(profissional instanceof Cirurgiao cirurgiao)) {
-            throw new ConflitoException("O procedimento cirúrgico exige um cirurgião responsável.");
+            throw new ProfissionalIncompativelException("O procedimento cirúrgico exige um cirurgião responsável.");
         }
         String descricao = Validacao.textoObrigatorio(cadastro.descricao(), "Descrição");
         String tipo = Validacao.textoObrigatorio(cadastro.tipo(), "Tipo");

@@ -41,6 +41,12 @@ const groups = [
         related: ['/nova-consulta'],
       },
       {
+        href: '/cirurgias',
+        icon: '⚕',
+        label: 'Cirurgias',
+        related: ['/nova-cirurgia'],
+      },
+      {
         href: '/internacoes',
         icon: '⌂',
         label: 'Internações',
