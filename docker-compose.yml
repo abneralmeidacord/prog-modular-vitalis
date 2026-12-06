@@ -1,0 +1,53 @@
+# Sistema Vitalis completo: MongoDB, backend Spring Boot e frontend Next.js.
+# Subir tudo: docker compose up -d --build   |   Parar: docker compose down
+# Apagar os dados do banco local: docker compose down -v
+#
+# Para usar o MongoDB Atlas no lugar do banco local, crie um arquivo .env na raiz
+# (veja o .env.example) com MONGODB_URI=<sua URI terminada em /vitalis>.
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: vitalis-mongodb
+    # Replica set de um nó, necessário para as transações do backend.
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - vitalis-mongodb:/data/db
+    healthcheck:
+      # Inicia o replica set na primeira subida e depois só confere se ele responde.
+      test: >-
+        mongosh --port 27017 --quiet --eval
+        "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}).ok }"
+      interval: 5s
+      timeout: 30s
+      start_period: 5s
+      retries: 30
+
+  backend:
+    build: ./backend
+    container_name: vitalis-backend
+    environment:
+      # Sobrepõe o vitalis.mongodb.uri do application.properties.
+      VITALIS_MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/vitalis?directConnection=true}
+    ports:
+      - "8080:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: vitalis-frontend
+    environment:
+      # O frontend encaminha /api/vitalis para o backend pela rede interna do Docker.
+      VITALIS_API_URL: http://backend:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  vitalis-mongodb:

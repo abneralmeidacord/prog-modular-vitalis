@@ -1,0 +1,36 @@
+{
+  "bsonType": "object",
+  "title": "Sala cirúrgica",
+  "required": [
+    "_id",
+    "numero",
+    "numeroNormalizado"
+  ],
+  "properties": {
+    "_id": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "numero": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "numeroNormalizado": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "andar": {
+      "bsonType": "string"
+    },
+    "reservasRegistradas": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 0
+    }
+  }
+}

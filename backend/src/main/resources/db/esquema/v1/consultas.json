@@ -1,0 +1,79 @@
+{
+  "bsonType": "object",
+  "title": "Consulta",
+  "required": [
+    "_id",
+    "tipo",
+    "pacienteId",
+    "profissionalId",
+    "data",
+    "horario",
+    "dataHoraInicio",
+    "motivo",
+    "status",
+    "ocupaAgenda"
+  ],
+  "properties": {
+    "_id": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "tipo": {
+      "enum": [
+        "ROTINA",
+        "ESPECIALIZADA"
+      ]
+    },
+    "pacienteId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "profissionalId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "data": {
+      "bsonType": "date"
+    },
+    "horario": {
+      "bsonType": "date"
+    },
+    "dataHoraInicio": {
+      "bsonType": "date"
+    },
+    "motivo": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "especialidade": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "AGUARDANDO_AVALIACAO",
+        "AGENDADO",
+        "CONFIRMADO",
+        "EM_ANDAMENTO",
+        "CONCLUIDO",
+        "CANCELADO",
+        "NAO_COMPARECEU"
+      ]
+    },
+    "observacoes": {
+      "bsonType": "string"
+    },
+    "ocupaAgenda": {
+      "bsonType": "bool"
+    }
+  }
+}

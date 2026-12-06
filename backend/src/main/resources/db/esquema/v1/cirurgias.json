@@ -1,0 +1,73 @@
+{
+  "bsonType": "object",
+  "title": "Procedimento cirúrgico",
+  "required": [
+    "_id",
+    "pacienteId",
+    "cirurgiaoId",
+    "descricao",
+    "tipo",
+    "dataHoraPrevista",
+    "status"
+  ],
+  "properties": {
+    "_id": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "pacienteId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "cirurgiaoId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "descricao": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "tipo": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "dataHoraPrevista": {
+      "bsonType": "date"
+    },
+    "dataHoraEfetiva": {
+      "bsonType": "date"
+    },
+    "status": {
+      "enum": [
+        "AGUARDANDO_AVALIACAO",
+        "AGENDADO",
+        "CONFIRMADO",
+        "EM_ANDAMENTO",
+        "CONCLUIDO",
+        "CANCELADO",
+        "NAO_COMPARECEU"
+      ]
+    },
+    "observacoesPreOperatorias": {
+      "bsonType": "string"
+    },
+    "observacoesPosOperatorias": {
+      "bsonType": "string"
+    },
+    "observacoes": {
+      "bsonType": "array",
+      "items": {
+        "bsonType": "string"
+      }
+    }
+  }
+}

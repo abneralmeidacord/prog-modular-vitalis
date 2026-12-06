@@ -1,87 +1,89 @@
 package br.com.vitalis.service;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
-import org.springframework.stereotype.Service;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import br.com.vitalis.document.QuartoDocument;
 import br.com.vitalis.entity.Quarto;
-import br.com.vitalis.exceptions.QuartoNaoEncontradoException;
+import br.com.vitalis.mapper.MapeadorDominio;
 import br.com.vitalis.model.CadastroQuarto;
+import br.com.vitalis.repository.QuartoRepository;
+import br.com.vitalis.repository.SequenciaRepository;
 
 @Service
+@Transactional
 public class QuartoService {
 
-    private final Map<Long, Quarto> quartos = new ConcurrentHashMap<>();
+    private final QuartoRepository quartos;
+    private final SequenciaRepository sequencias;
+    private final MapeadorDominio mapeador;
 
-    private final AtomicLong sequencia = new AtomicLong();
+    public QuartoService(QuartoRepository quartos, SequenciaRepository sequencias, MapeadorDominio mapeador) {
+        this.quartos = quartos;
+        this.sequencias = sequencias;
+        this.mapeador = mapeador;
+    }
 
-    public synchronized Quarto cadastrar(CadastroQuarto dados) {
+    public Quarto cadastrar(CadastroQuarto dados) {
         if (dados == null) {
             throw new IllegalArgumentException(
-                    "Informe os dados do quarto.");
+                "Informe os dados do quarto.");
         }
 
-        boolean duplicado = quartos.values().stream()
-                .anyMatch(q -> q.getNumero()
-                        .equalsIgnoreCase(
-                                dados.numero() == null
-                                        ? ""
-                                        : dados.numero().trim()));
-
-        if (duplicado) {
+        if (quartos.existsByNumeroNormalizado(QuartoDocument.normalizarNumero(dados.numero()))) {
             throw new IllegalArgumentException(
-                    "Já existe um quarto com esse número.");
+                "Já existe um quarto com esse número.");
         }
+
+        // Valida os dados antes de reservar um ID para o quarto.
+        new Quarto(null, dados.numero(), dados.andar(), dados.tipo(), dados.capacidade());
 
         Quarto quarto = new Quarto(
-                sequencia.incrementAndGet(),
-                dados.numero(),
-                dados.andar(),
-                dados.tipo(),
-                dados.capacidade());
+            sequencias.proximoId(QuartoDocument.COLECAO),
+            dados.numero(),
+            dados.andar(),
+            dados.tipo(),
+            dados.capacidade()
+        );
 
-        quartos.put(quarto.getId(), quarto);
+        quartos.save(QuartoDocument.de(quarto));
         return quarto;
     }
 
+    @Transactional(readOnly = true)
     public List<Quarto> listar() {
-        List<Quarto> resultado = new ArrayList<>(quartos.values());
-
-        resultado.sort(
-                Comparator.comparing(Quarto::getId));
-
-        return resultado;
+        MapeadorDominio.Leitura leitura = mapeador.leitura();
+        return quartos.findAllByOrderByIdAsc().stream()
+            .map(leitura::quarto)
+            .toList();
     }
 
+    @Transactional(readOnly = true)
     public Quarto buscar(Long id) {
-        Quarto quarto = quartos.get(id);
-
-        if (quarto == null) {
-            throw new QuartoNaoEncontradoException(
-                    "Quarto não encontrado.");
-        }
-
-        return quarto;
+        return mapeador.leitura().quarto(id);
     }
 
+    @Transactional(readOnly = true)
     public List<Quarto> listarDisponiveis() {
         Predicate<Quarto> temVaga = Quarto::isDisponivel;
-        
+
         return listar().stream()
-                .filter(temVaga)
-                .toList();
+            .filter(temVaga)
+            .toList();
     }
 
-    public synchronized void ocupar(Long id) {
-        buscar(id).ocupar();
+    public void ocupar(Long id) {
+        Quarto quarto = buscar(id);
+        quarto.ocupar();
+        quartos.save(QuartoDocument.de(quarto));
     }
 
-    public synchronized void liberar(Long id) {
-        buscar(id).liberar();
+    public void liberar(Long id) {
+        Quarto quarto = buscar(id);
+        quarto.liberar();
+        quartos.save(QuartoDocument.de(quarto));
     }
 }
