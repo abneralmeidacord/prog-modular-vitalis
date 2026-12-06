@@ -46,6 +46,12 @@ const groups = [
         label: 'Internações',
         related: ['/nova-internacao'],
       },
+      {
+        href: '/emergencias',
+        icon: '!',
+        label: 'Emergências',
+        related: ['/nova-emergencia'],
+      },
       { href: '/historico', icon: '≡', label: 'Histórico médico' },
     ],
   },
