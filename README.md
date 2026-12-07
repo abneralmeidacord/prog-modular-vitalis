@@ -50,7 +50,23 @@ Para usar outro servidor, como o MongoDB Atlas, defina `MONGODB_URI` com uma URI
 
 Ao iniciar, o backend aplica as migrações pendentes, que criam as coleções, a validação de esquema e os índices. O modelo persistente, as regras garantidas pelo banco e como criar uma nova migração estão em [docs/banco-de-dados.md](docs/banco-de-dados.md). O frontend encaminha as requisições por `/api/vitalis`. Se o backend rodar em outro endereço, configure `VITALIS_API_URL` no ambiente do Next.js.
 
-Para verificar a integração, cadastre um paciente, um profissional e um quarto pelas telas do frontend. Depois, agende uma consulta e registre uma internação para o paciente. Confira os registros nas listagens, na ficha do paciente e no painel. A internação também atualiza a ocupação do quarto.
+Para verificar a integração, cadastre um paciente, um profissional e um quarto pelas telas do frontend. Depois, agende uma consulta e registre uma internação para o paciente. Confira os registros nas listagens, na ficha do paciente e no painel. A internação também atualiza a ocupação do quarto. Na tela de consultas, confirme, inicie e conclua o atendimento; na de emergências, registre, inicie e conclua um atendimento da fila. O painel mostra os indicadores do período escolhido.
+
+### API de pacientes, quartos e internações
+
+- `POST /pacientes` cadastra um paciente com `nome` e `cpf` (os demais campos são opcionais). `GET /pacientes?busca=` busca por nome ou CPF e `GET /pacientes/{id}` traz o cadastro.
+- `PUT /pacientes/{id}/contato` atualiza `telefone`, `email` e `endereco`; `PATCH /pacientes/{id}/situacao` recebe `{"ativo": false}` para inativar.
+- `GET /pacientes/{id}/internacoes` lista o histórico de internações do paciente, com entrada, alta e quarto.
+- `POST /quartos` cadastra um quarto com `numero`, `andar`, `tipo` (`ENFERMARIA`, `ISOLAMENTO`, `UTI` ou `SUITE`) e `capacidade`. `GET /quartos`, `GET /quartos/{id}` e `GET /quartos/disponiveis` consultam a ocupação.
+- `POST /internacoes` interna o paciente com `pacienteId`, `profissionalId` e `quartoId` (`dataPrevistaAlta` e `observacoes` são opcionais). `GET /internacoes` aceita `?ativas=`, `?pacienteId=` e `?quartoId=`.
+- `PATCH /internacoes/{id}/alta` registra a alta e libera o leito; `PATCH /internacoes/{id}/previsao-alta` e `POST /internacoes/{id}/observacoes` atualizam a internação ativa.
+
+### API de consultas e indicadores
+
+- `POST /consultas` agenda uma consulta `ROTINA` (com clínico geral) ou `ESPECIALIZADA` (com especialista da mesma `especialidade`), com `pacienteId`, `profissionalId`, `data`, `horario` e `motivo`.
+- `GET /consultas` aceita `?pacienteId=`, `?situacao=` (`AGENDADO`, `CONFIRMADO`, `EM_ANDAMENTO`, `CONCLUIDO`, `CANCELADO` ou `NAO_COMPARECEU`) e `?profissionalId=`, combinados livremente. `GET /consultas/{id}` busca uma consulta.
+- `PATCH /consultas/{id}/confirmar`, `/realizar`, `/cancelar` e `/nao-compareceu` mudam a situação. `PATCH /consultas/{id}/reagendar` recebe `{"data": "2026-12-10", "horario": "09:00"}` e `PATCH /consultas/{id}/concluir` recebe `{"observacoes": "..."}`.
+- `GET /indicadores?inicio=2026-12-01&fim=2026-12-31` devolve a quantidade de consultas realizadas (concluídas) no período, de atendimentos por modalidade, de quartos disponíveis e ocupados e de atendimentos por profissional.
 
 ### API de profissionais
 
@@ -100,7 +116,46 @@ Exemplo de corpo JSON para `POST /cirurgias`:
 }
 ```
 
-A cirurgia exige um cirurgião disponível, paciente ativo e data futura. A sala e o cirurgião não podem ter outra reserva que se sobreponha ao horário.
+A cirurgia exige um cirurgião disponível, paciente ativo e data futura. A sala não pode ter outra reserva que se sobreponha ao horário, e o cirurgião e o paciente não podem ter outro atendimento nesse intervalo.
+
+### Regras de agenda e exceções
+
+Consultas e cirurgias compartilham uma agenda conferida no banco, na mesma transação que grava o atendimento:
+
+- um profissional não pode ter dois atendimentos no mesmo horário;
+- um paciente não pode ter dois atendimentos simultâneos, seja consulta ou cirurgia (a cirurgia ocupa o intervalo da reserva da sala, com o fim livre);
+- uma sala cirúrgica não pode ter reservas sobrepostas;
+- consulta de rotina exige clínico geral, consulta especializada exige especialista da mesma área e cirurgia exige cirurgião.
+
+Cancelar uma consulta, registrar o não comparecimento ou cancelar uma cirurgia libera o horário. Se dois pedidos disputam o mesmo horário ao mesmo tempo, o banco grava só um.
+
+As regras de negócio violadas lançam exceções personalizadas, que a API transforma em respostas `ProblemDetail`:
+
+| Exceção | Quando | HTTP |
+| --- | --- | --- |
+| `AtendimentoIndisponivelException` | Profissional, paciente ou sala já ocupados no horário, ou profissional indisponível | 409 |
+| `ProfissionalIncompativelException` | Profissional sem a modalidade, a especialidade ou a habilitação cirúrgica exigida | 409 |
+| `QuartoSemVagasException` | Internação em quarto sem leito disponível | 409 |
+| `ConflitoException` e `ConsultaConflitoException` | Outras operações inválidas para a situação atual, como concluir uma consulta cancelada | 409 |
+| `DadosInvalidosException` | Campos obrigatórios ausentes ou inválidos | 400 |
+| `RecursoNaoEncontradoException` | Id inexistente | 404 |
+
+### Filtros, ordenação e indicadores com interfaces funcionais
+
+As consultas de informação recebem o comportamento como interface funcional em vez de ter um método para cada critério:
+
+- `ConsultaService.listar` combina `Predicate<Consulta>` com `and` para os filtros de paciente, situação e profissional;
+- `QuartoService.listarDisponiveis` usa o `Predicate<Quarto>` `Quarto::isDisponivel`;
+- `AtendimentoEmergencialService.ORDEM_PRIORIDADE` é um `Comparator` que ordena a fila por prioridade e, na mesma prioridade, por chegada;
+- `IndicadoresService` usa um `Predicate` para as consultas realizadas no período e um método `agrupar` que recebe a chave como `Function`, usado na contagem por profissional.
+
+### Testes
+
+`mvn -f backend/pom.xml test` roda os testes JUnit. Os testes de entidade conferem as regras sem banco; os de serviço e de API usam o banco `vitalis_test` e cobrem sucesso e bloqueio para:
+
+- compatibilidade entre profissional e modalidade, disponibilidade do profissional e atendimentos simultâneos (`ConsultaApiTest`, `CirurgiaApiTest`, `AgendaServiceTest`);
+- vagas, capacidade, alta e internações simultâneas do mesmo paciente, inclusive em pedidos concorrentes (`InternacaoTest`, `QuartoTest`, `InternacaoServiceTest`, `InternacaoApiTest`);
+- lançamento das exceções personalizadas, filtros e indicadores (`IndicadoresApiTest`, `AtendimentoEmergencialServiceTest`).
 
 O modelo de classes atual, incluindo a herança de `Atendimento`, as consultas e o histórico médico, está em [docs/modelagem.md](docs/modelagem.md). O histórico do paciente reúne consultas concluídas, internações, emergências e cirurgias persistidas.
 
