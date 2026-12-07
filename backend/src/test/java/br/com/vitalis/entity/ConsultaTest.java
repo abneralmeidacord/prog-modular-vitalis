@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import br.com.vitalis.exceptions.ConsultaConflitoException;
 import br.com.vitalis.exceptions.DadosInvalidosException;
+import br.com.vitalis.exceptions.ProfissionalIncompativelException;
 import br.com.vitalis.model.StatusAtendimento;
 
 class ConsultaTest {
@@ -52,7 +53,7 @@ class ConsultaTest {
 
     @Test
     void rejeitaConsultaEspecializadaComAreaIncompativel() {
-        assertThrows(ConsultaConflitoException.class, () ->
+        assertThrows(ProfissionalIncompativelException.class, () ->
                 new ConsultaEspecializada(
                         7, cardiologista,
                         LocalDate.of(2026, 11, 10),

@@ -1,5 +1,7 @@
 package br.com.vitalis.service;
 
+import static br.com.vitalis.service.AgendaService.Modalidade.CONSULTA;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -15,16 +17,17 @@ import br.com.vitalis.entity.ConsultaEspecializada;
 import br.com.vitalis.entity.ConsultaRotina;
 import br.com.vitalis.entity.Especialista;
 import br.com.vitalis.entity.Profissional;
-import br.com.vitalis.exceptions.ConsultaConflitoException;
 import br.com.vitalis.exceptions.ConsultaNaoEncontradaException;
 import br.com.vitalis.exceptions.DadosInvalidosException;
+import br.com.vitalis.exceptions.ProfissionalIncompativelException;
 import br.com.vitalis.mapper.MapeadorDominio;
 import br.com.vitalis.model.ConcluirConsultaRequest;
 import br.com.vitalis.model.ConsultaRegistrada;
 import br.com.vitalis.model.CriarConsultaRequest;
+import br.com.vitalis.model.PeriodoAgenda;
 import br.com.vitalis.model.ReagendarConsultaRequest;
-import br.com.vitalis.model.StatusAtendimento;
 import br.com.vitalis.model.Validacao;
+import br.com.vitalis.service.AgendaService.Referencia;
 import br.com.vitalis.repository.ConsultaRepository;
 import br.com.vitalis.repository.SequenciaRepository;
 
@@ -33,6 +36,15 @@ import br.com.vitalis.repository.SequenciaRepository;
 public class ConsultaService {
     private final ProfissionalService profissionalService;
     private final PacienteService pacienteService;
+    private final AgendaService agenda;
+    private final Map<Long, Consulta> consultas = new LinkedHashMap<>();
+    private long proximoId = 1;
+
+    public ConsultaService(ProfissionalService profissionalService, PacienteService pacienteService,
+                           AgendaService agenda) {
+        this.profissionalService = profissionalService;
+        this.pacienteService = pacienteService;
+        this.agenda = agenda;
     private final ConsultaRepository consultas;
     private final SequenciaRepository sequencias;
     private final MapeadorDominio mapeador;
@@ -61,6 +73,13 @@ public class ConsultaService {
             case ESPECIALIZADA -> criarConsultaEspecializada(request, profissional);
         };
 
+        long id = proximoId;
+        PeriodoAgenda periodo = PeriodoAgenda.pontual(consulta.getDataHoraInicio());
+        return agenda.reservar(new Referencia(CONSULTA, id), consulta.getPacienteId(), profissional, periodo, () -> {
+            consultas.put(id, consulta);
+            proximoId++;
+            return registrar(id, consulta);
+        });
         validarHorario(profissional.getId(), consulta.getDataHoraInicio(), null);
         long id = sequencias.proximoId(ConsultaDocument.COLECAO);
 
@@ -107,6 +126,12 @@ public class ConsultaService {
         }
 
         Consulta consulta = exigirConsulta(id);
+        LocalDateTime novoInicio = consulta.validarReagendamento(request.data(), request.horario());
+        return agenda.reservar(new Referencia(CONSULTA, id), consulta.getPacienteId(),
+                consulta.getProfissional(), PeriodoAgenda.pontual(novoInicio), () -> {
+                    consulta.reagendar(request.data(), request.horario());
+                    return registrar(id, consulta);
+                });
         if (request.data() != null && request.horario() != null) {
             validarHorario(consulta.getProfissional().getId(), LocalDateTime.of(request.data(), request.horario()), id);
         }
@@ -136,12 +161,20 @@ public class ConsultaService {
 
     public ConsultaRegistrada cancelar(long id) {
         Consulta consulta = exigirConsulta(id);
+        return agenda.liberar(new Referencia(CONSULTA, id), () -> {
+            consulta.cancelar();
+            return registrar(id, consulta);
+        });
         consulta.cancelar();
         return salvar(id, consulta);
     }
 
     public ConsultaRegistrada registrarNaoComparecimento(long id) {
         Consulta consulta = exigirConsulta(id);
+        return agenda.liberar(new Referencia(CONSULTA, id), () -> {
+            consulta.registrarNaoComparecimento();
+            return registrar(id, consulta);
+        });
         consulta.registrarNaoComparecimento();
         return salvar(id, consulta);
     }
@@ -159,7 +192,7 @@ public class ConsultaService {
             Profissional profissional) {
 
         if (!(profissional instanceof ClinicoGeral clinico)) {
-            throw new ConsultaConflitoException(
+            throw new ProfissionalIncompativelException(
                     "Consulta de rotina exige um clínico geral.");
         }
 
@@ -176,7 +209,7 @@ public class ConsultaService {
             Profissional profissional) {
 
         if (!(profissional instanceof Especialista especialista)) {
-            throw new ConsultaConflitoException(
+            throw new ProfissionalIncompativelException(
                     "Consulta especializada exige um especialista.");
         }
 

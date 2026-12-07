@@ -115,6 +115,13 @@ public abstract class Consulta {
     }
 
     public void reagendar(LocalDate novaData, LocalTime novoHorario) {
+        validarReagendamento(novaData, novoHorario);
+        this.data = novaData;
+        this.horario = novoHorario;
+        this.status = StatusAtendimento.AGENDADO;
+    }
+
+    public LocalDateTime validarReagendamento(LocalDate novaData, LocalTime novoHorario) {
         validarStatus(StatusAtendimento.AGENDADO, StatusAtendimento.CONFIRMADO);
 
         if (novaData == null || novoHorario == null) {
@@ -122,9 +129,7 @@ public abstract class Consulta {
                     "Nova data e novo horário são obrigatórios.");
         }
 
-        this.data = novaData;
-        this.horario = novoHorario;
-        this.status = StatusAtendimento.AGENDADO;
+        return LocalDateTime.of(novaData, novoHorario);
     }
 
     public void realizar() {
