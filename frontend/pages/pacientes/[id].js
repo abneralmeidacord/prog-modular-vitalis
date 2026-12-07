@@ -22,13 +22,15 @@ export default function FichaPaciente() {
     loading: consultas.loading || internacoes.loading,
     error: consultas.error || internacoes.error,
     data: [
-      ...(consultas.data || []).map(({ id, consulta }) => ({
-        key: 'consulta-' + id,
-        when: consulta.dataHoraInicio,
-        title: 'Consulta · ' + consulta.profissional.area,
-        description: [statusConsulta[consulta.status]?.label, consulta.motivo, consulta.observacoes]
-          .filter(Boolean).join(' · '),
-      })),
+      ...(consultas.data || [])
+        .filter(({ consulta }) => consulta.status === 'CONCLUIDA')
+        .map(({ id, consulta }) => ({
+          key: 'consulta-' + id,
+          when: consulta.dataHoraInicio,
+          title: 'Consulta · ' + consulta.profissional.area,
+          description: [statusConsulta[consulta.status]?.label, consulta.motivo, consulta.observacoes]
+            .filter(Boolean).join(' · '),
+        })),
       ...(internacoes.data || []).map(internacao => ({
         key: 'internacao-' + internacao.id,
         when: internacao.dataEntrada,
