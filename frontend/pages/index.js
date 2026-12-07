@@ -1,23 +1,15 @@
+import { useState } from 'react';
 import RequestStatus from '../components/RequestStatus/RequestStatus';
 import { useApi } from '../lib/api';
-import Agenda from '../components/Agenda/Agenda';
 import DashboardStats from '../components/DashboardStats/DashboardStats';
 import PageHeader from '../components/PageHeader/PageHeader';
 import QuickActions from '../components/QuickActions/QuickActions';
-import RulesCard from '../components/RulesCard/RulesCard';
-import styles from '../styles/PageContent.module.css';
 
 export default function Dashboard() {
-  const pacientes = useApi('/pacientes');
-  const consultas = useApi('/consultas');
-  const internacoes = useApi('/internacoes?ativas=true');
-  const quartos = useApi('/quartos');
-  const requests = [pacientes, consultas, internacoes, quartos];
-  const request = { loading: requests.some(item => item.loading), error: requests.find(item => item.error)?.error };
   const hoje = new Intl.DateTimeFormat('sv-SE').format(new Date());
-  const agenda = (consultas.data || []).filter(({ consulta }) => consulta.data === hoje)
-    .sort((a, b) => a.consulta.horario.localeCompare(b.consulta.horario));
-  const carregado = requests.every(item => item.data);
+  const [inicio, setInicio] = useState(hoje.slice(0, 8) + '01');
+  const [fim, setFim] = useState(hoje);
+  const request = useApi(inicio && fim ? `/indicadores?inicio=${inicio}&fim=${fim}` : null);
 
   return (
     <section>
@@ -28,22 +20,12 @@ export default function Dashboard() {
         action={{ href: "/nova-consulta", label: "＋ Novo atendimento" }}
         hero
       />
+      <div className="surface" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', marginBottom: 18 }}>
+        <label>Período inicial<input aria-label="Período inicial" type="date" value={inicio} onChange={event => setInicio(event.target.value)} /></label>
+        <label>Período final<input aria-label="Período final" type="date" value={fim} onChange={event => setFim(event.target.value)} /></label>
+      </div>
       <RequestStatus request={request} />
-      {carregado && <DashboardStats pacientes={pacientes.data} consultas={agenda}
-        internacoes={internacoes.data} quartos={quartos.data} />}
-      <section className={styles.twoCol}>
-        {pacientes.data && consultas.data && <Agenda pacientes={pacientes.data} consultas={agenda} />}
-        <RulesCard
-          title="Regras de negócio"
-          compact
-          description="Integridade aplicada nesta tela"
-          items={[
-            "Consulta exige paciente e profissional.",
-            "Profissional não pode ter conflito de horário.",
-            "Paciente pode ter vários atendimentos.",
-          ]}
-        />
-      </section>
+      {request.data && <DashboardStats indicadores={request.data} />}
       <QuickActions />
     </section>
   );

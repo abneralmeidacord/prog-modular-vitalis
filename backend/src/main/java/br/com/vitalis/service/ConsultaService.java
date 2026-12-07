@@ -3,12 +3,14 @@ package br.com.vitalis.service;
 import static br.com.vitalis.service.AgendaService.Modalidade.CONSULTA;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import br.com.vitalis.document.ConsultaDocument;
 import br.com.vitalis.entity.ClinicoGeral;
 import br.com.vitalis.entity.Consulta;
 import br.com.vitalis.entity.ConsultaEspecializada;
@@ -18,6 +20,7 @@ import br.com.vitalis.entity.Profissional;
 import br.com.vitalis.exceptions.ConsultaNaoEncontradaException;
 import br.com.vitalis.exceptions.DadosInvalidosException;
 import br.com.vitalis.exceptions.ProfissionalIncompativelException;
+import br.com.vitalis.mapper.MapeadorDominio;
 import br.com.vitalis.model.ConcluirConsultaRequest;
 import br.com.vitalis.model.ConsultaRegistrada;
 import br.com.vitalis.model.CriarConsultaRequest;
@@ -25,8 +28,11 @@ import br.com.vitalis.model.PeriodoAgenda;
 import br.com.vitalis.model.ReagendarConsultaRequest;
 import br.com.vitalis.model.Validacao;
 import br.com.vitalis.service.AgendaService.Referencia;
+import br.com.vitalis.repository.ConsultaRepository;
+import br.com.vitalis.repository.SequenciaRepository;
 
 @Service
+@Transactional
 public class ConsultaService {
     private final ProfissionalService profissionalService;
     private final PacienteService pacienteService;
@@ -39,9 +45,21 @@ public class ConsultaService {
         this.profissionalService = profissionalService;
         this.pacienteService = pacienteService;
         this.agenda = agenda;
+    private final ConsultaRepository consultas;
+    private final SequenciaRepository sequencias;
+    private final MapeadorDominio mapeador;
+
+    public ConsultaService(ProfissionalService profissionalService, PacienteService pacienteService,
+                           ConsultaRepository consultas, SequenciaRepository sequencias,
+                           MapeadorDominio mapeador) {
+        this.profissionalService = profissionalService;
+        this.pacienteService = pacienteService;
+        this.consultas = consultas;
+        this.sequencias = sequencias;
+        this.mapeador = mapeador;
     }
 
-    public synchronized ConsultaRegistrada cadastrar(CriarConsultaRequest request) {
+    public ConsultaRegistrada cadastrar(CriarConsultaRequest request) {
         if (request == null || request.tipo() == null) {
             throw new DadosInvalidosException("Tipo de consulta é obrigatório.");
         }
@@ -62,27 +80,43 @@ public class ConsultaService {
             proximoId++;
             return registrar(id, consulta);
         });
+        validarHorario(profissional.getId(), consulta.getDataHoraInicio(), null);
+        long id = sequencias.proximoId(ConsultaDocument.COLECAO);
+
+        return salvar(id, consulta);
     }
 
-    public synchronized List<ConsultaRegistrada> listar(Long pacienteId) {
-        return consultas.entrySet()
-                .stream()
-                .filter(entrada -> pacienteId == null || entrada.getValue().getPacienteId() == pacienteId)
-                .map(entrada -> registrar(entrada.getKey(), entrada.getValue()))
+    @Transactional(readOnly = true)
+    public List<ConsultaRegistrada> listar(Long pacienteId, StatusAtendimento situacao, Long profissionalId) {
+        MapeadorDominio.Leitura leitura = mapeador.leitura();
+        Predicate<Consulta> criterio = consulta -> pacienteId == null || consulta.getPacienteId() == pacienteId;
+        if (situacao != null) {
+            criterio = criterio.and(consulta -> consulta.getStatus() == situacao);
+        }
+        if (profissionalId != null) {
+            criterio = criterio.and(consulta -> consulta.getProfissional().getId() == profissionalId);
+        }
+        Predicate<Consulta> filtro = criterio;
+        List<ConsultaDocument> documentos = consultas.findAllByOrderByIdAsc();
+        return documentos.stream()
+                .map(documento -> Map.entry(documento, leitura.consulta(documento)))
+                .filter(entrada -> filtro.test(entrada.getValue()))
+                .map(entrada -> registrar(entrada.getKey().getId(), entrada.getValue()))
                 .toList();
     }
 
-    public synchronized ConsultaRegistrada buscar(long id) {
+    @Transactional(readOnly = true)
+    public ConsultaRegistrada buscar(long id) {
         return registrar(id, exigirConsulta(id));
     }
 
-    public synchronized ConsultaRegistrada confirmar(long id) {
+    public ConsultaRegistrada confirmar(long id) {
         Consulta consulta = exigirConsulta(id);
         consulta.confirmar();
-        return registrar(id, consulta);
+        return salvar(id, consulta);
     }
 
-    public synchronized ConsultaRegistrada reagendar(
+    public ConsultaRegistrada reagendar(
             long id,
             ReagendarConsultaRequest request) {
 
@@ -98,15 +132,20 @@ public class ConsultaService {
                     consulta.reagendar(request.data(), request.horario());
                     return registrar(id, consulta);
                 });
+        if (request.data() != null && request.horario() != null) {
+            validarHorario(consulta.getProfissional().getId(), LocalDateTime.of(request.data(), request.horario()), id);
+        }
+        consulta.reagendar(request.data(), request.horario());
+        return salvar(id, consulta);
     }
 
-    public synchronized ConsultaRegistrada realizar(long id) {
+    public ConsultaRegistrada realizar(long id) {
         Consulta consulta = exigirConsulta(id);
         consulta.realizar();
-        return registrar(id, consulta);
+        return salvar(id, consulta);
     }
 
-    public synchronized ConsultaRegistrada concluir(
+    public ConsultaRegistrada concluir(
             long id,
             ConcluirConsultaRequest request) {
 
@@ -117,23 +156,35 @@ public class ConsultaService {
 
         Consulta consulta = exigirConsulta(id);
         consulta.concluir(request.observacoes());
-        return registrar(id, consulta);
+        return salvar(id, consulta);
     }
 
-    public synchronized ConsultaRegistrada cancelar(long id) {
+    public ConsultaRegistrada cancelar(long id) {
         Consulta consulta = exigirConsulta(id);
         return agenda.liberar(new Referencia(CONSULTA, id), () -> {
             consulta.cancelar();
             return registrar(id, consulta);
         });
+        consulta.cancelar();
+        return salvar(id, consulta);
     }
 
-    public synchronized ConsultaRegistrada registrarNaoComparecimento(long id) {
+    public ConsultaRegistrada registrarNaoComparecimento(long id) {
         Consulta consulta = exigirConsulta(id);
         return agenda.liberar(new Referencia(CONSULTA, id), () -> {
             consulta.registrarNaoComparecimento();
             return registrar(id, consulta);
         });
+        consulta.registrarNaoComparecimento();
+        return salvar(id, consulta);
+    }
+
+    private void validarHorario(long profissionalId, LocalDateTime horario, Long consultaReagendada) {
+        boolean ocupado = consultas.existsByProfissionalIdAndDataHoraInicioAndOcupaAgendaTrueAndIdNot(
+                profissionalId, horario, consultaReagendada == null ? 0L : consultaReagendada);
+        if (ocupado) {
+            throw new ConsultaConflitoException("O profissional já possui uma consulta neste horário.");
+        }
     }
 
     private Consulta criarConsultaRotina(
@@ -172,13 +223,14 @@ public class ConsultaService {
     }
 
     private Consulta exigirConsulta(long id) {
-        Consulta consulta = consultas.get(id);
+        ConsultaDocument documento = consultas.findById(id)
+                .orElseThrow(() -> new ConsultaNaoEncontradaException(id));
+        return mapeador.leitura().consulta(documento);
+    }
 
-        if (consulta == null) {
-            throw new ConsultaNaoEncontradaException(id);
-        }
-
-        return consulta;
+    private ConsultaRegistrada salvar(long id, Consulta consulta) {
+        consultas.save(ConsultaDocument.de(id, consulta));
+        return registrar(id, consulta);
     }
 
     private ConsultaRegistrada registrar(long id, Consulta consulta) {

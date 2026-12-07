@@ -2,6 +2,7 @@ package br.com.vitalis.entity;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -60,6 +61,22 @@ public class Internacao extends Atendimento {
                 return internacao;
             }
         }
+    }
+
+    /**
+     * Recria uma internação gravada no banco e a registra no histórico do paciente. O quarto já vem com a
+     * ocupação salva, por isso nenhum leito é ocupado de novo.
+     */
+    public static Internacao restaurar(long id, Paciente paciente, Profissional profissional, Quarto quarto,
+                                       LocalDateTime dataEntrada, LocalDate dataPrevistaAlta,
+                                       LocalDateTime dataEfetivaAlta, List<String> observacoes) {
+        Validacao.obrigatorio(quarto, "Quarto");
+        Internacao internacao = new Internacao(id, paciente, profissional, quarto, dataEntrada, null, null);
+        internacao.dataPrevistaAlta = dataPrevistaAlta;
+        internacao.dataEfetivaAlta = dataEfetivaAlta;
+        internacao.restaurarObservacoes(observacoes);
+        paciente.getHistoricoMedico().adicionarAtendimento(internacao);
+        return internacao;
     }
 
     public Quarto getQuarto() {

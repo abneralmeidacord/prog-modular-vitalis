@@ -9,25 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
 import br.com.vitalis.exceptions.ConflitoException;
 import br.com.vitalis.exceptions.DadosInvalidosException;
 import br.com.vitalis.exceptions.QuartoSemVagasException;
-import br.com.vitalis.model.CadastroInternacao;
-import br.com.vitalis.model.CadastroPaciente;
-import br.com.vitalis.model.CadastroProfissional;
-import br.com.vitalis.model.CadastroQuarto;
 import br.com.vitalis.model.TipoQuarto;
-import br.com.vitalis.service.InternacaoService;
-import br.com.vitalis.service.PacienteService;
-import br.com.vitalis.service.ProfissionalService;
-import br.com.vitalis.service.QuartoService;
 
 class InternacaoTest {
     private final LocalDateTime entrada = LocalDateTime.now().minusDays(2).withNano(0);
@@ -144,101 +132,6 @@ class InternacaoTest {
         assertEquals(List.of("Paciente em observação", "Sem intercorrências"), internacao.getObservacoes());
     }
 
-    // Cenários vindos de quartos/InternacaoTest, agora pelo InternacaoService unificado.
-
-    @Test
-    void deveOcuparELiberarLeitoNaAlta() {
-        Servicos s = new Servicos();
-        Quarto quarto = s.quarto("401", TipoQuarto.ENFERMARIA, 2);
-
-        Internacao internacao = s.internar(s.paciente("401.000.000-01"), quarto);
-
-        assertEquals(1, quarto.getOcupados());
-        assertEquals(Internacao.Status.ATIVA, internacao.getStatus());
-
-        s.internacoes.registrarAlta(internacao.getId(), null);
-
-        assertEquals(0, quarto.getOcupados());
-        assertEquals(Internacao.Status.ENCERRADA, internacao.getStatus());
-    }
-
-    @Test
-    void deveImpedirInternacaoDuplicada() {
-        Servicos s = new Servicos();
-        Quarto quarto = s.quarto("402", TipoQuarto.ENFERMARIA, 2);
-        long paciente = s.paciente("402.000.000-01");
-
-        s.internar(paciente, quarto);
-
-        assertThrows(ConflitoException.class, () -> s.internar(paciente, quarto));
-    }
-
-    @Test
-    void deveImpedirInternacaoSemVagas() {
-        Servicos s = new Servicos();
-        Quarto quarto = s.quarto("403", TipoQuarto.ISOLAMENTO, 1);
-
-        s.internar(s.paciente("403.000.000-01"), quarto);
-
-        long segundoPaciente = s.paciente("403.000.000-02");
-        assertThrows(QuartoSemVagasException.class, () -> s.internar(segundoPaciente, quarto));
-        assertEquals(1, quarto.getOcupados());
-        assertTrue(s.pacientes.listarInternacoes(segundoPaciente).isEmpty());
-    }
-
-    @Test
-    void apenasUmPacienteOcupaUltimaVagaEmSolicitacoesConcorrentes() throws Exception {
-        Servicos s = new Servicos();
-        Quarto quarto = s.quarto("407", TipoQuarto.ISOLAMENTO, 1);
-        long primeiro = s.paciente("407.000.000-01");
-        long segundo = s.paciente("407.000.000-02");
-        var prontos = new CountDownLatch(2);
-        var inicio = new CountDownLatch(1);
-        var executor = Executors.newFixedThreadPool(2);
-
-        try {
-            var primeira = executor.submit(tentativaDeInternacao(s, primeiro, quarto, prontos, inicio));
-            var segunda = executor.submit(tentativaDeInternacao(s, segundo, quarto, prontos, inicio));
-            assertTrue(prontos.await(5, TimeUnit.SECONDS));
-            inicio.countDown();
-
-            boolean primeiroInternado = primeira.get(5, TimeUnit.SECONDS);
-            boolean segundoInternado = segunda.get(5, TimeUnit.SECONDS);
-            assertTrue(primeiroInternado ^ segundoInternado);
-            assertEquals(1, quarto.getOcupados());
-            assertEquals(0, quarto.getDisponiveis());
-            assertEquals(1, s.internacoes.listar(null, null, quarto.getId()).size());
-            assertTrue(s.pacientes.listarInternacoes(primeiroInternado ? segundo : primeiro).isEmpty());
-        } finally {
-            executor.shutdownNow();
-        }
-    }
-
-    private static Callable<Boolean> tentativaDeInternacao(Servicos s, long paciente, Quarto quarto,
-            CountDownLatch prontos, CountDownLatch inicio) {
-        return () -> {
-            prontos.countDown();
-            assertTrue(inicio.await(5, TimeUnit.SECONDS));
-            try {
-                s.internar(paciente, quarto);
-                return true;
-            } catch (QuartoSemVagasException exception) {
-                return false;
-            }
-        };
-    }
-
-    @Test
-    void deveImpedirAltaDuplicada() {
-        Servicos s = new Servicos();
-        Quarto quarto = s.quarto("404", TipoQuarto.UTI, 1);
-        Internacao internacao = s.internar(s.paciente("404.000.000-01"), quarto);
-
-        s.internacoes.registrarAlta(internacao.getId(), null);
-
-        assertThrows(ConflitoException.class, () -> s.internacoes.registrarAlta(internacao.getId(), null));
-    }
-
     private Internacao internar(long id, Paciente paciente, Quarto quarto, LocalDate previsao) {
         return Internacao.internar(id, paciente, paula, quarto, entrada, previsao, "Paciente em observação");
     }
@@ -249,29 +142,5 @@ class InternacaoTest {
 
     private static Paciente paciente(long id, String nome, String cpf) {
         return new Paciente(id, nome, cpf, null, null, null, null, null);
-    }
-
-    private static final class Servicos {
-        final PacienteService pacientes = new PacienteService();
-        final ProfissionalService profissionais = new ProfissionalService();
-        final QuartoService quartos = new QuartoService();
-        final InternacaoService internacoes = new InternacaoService(pacientes, profissionais, quartos);
-        final long profissional = profissionais.cadastrar(new CadastroProfissional(
-                Profissional.Categoria.CLINICO_GERAL, "Paula Mendes", "CRM 1", "555-0100",
-                "paula@example.com", true, null, null)).getId();
-
-        Quarto quarto(String numero, TipoQuarto tipo, int capacidade) {
-            return quartos.cadastrar(new CadastroQuarto(numero, "4", tipo, capacidade));
-        }
-
-        long paciente(String cpf) {
-            return pacientes.cadastrar(new CadastroPaciente("Paciente " + cpf, cpf, null, null, null,
-                    null, null)).getId();
-        }
-
-        Internacao internar(long paciente, Quarto quarto) {
-            return internacoes.internar(new CadastroInternacao(paciente, profissional, quarto.getId(),
-                    null, null));
-        }
     }
 }

@@ -1,0 +1,61 @@
+{
+  "bsonType": "object",
+  "title": "Profissional",
+  "required": [
+    "_id",
+    "categoria",
+    "nome",
+    "registro",
+    "registroNormalizado",
+    "telefone",
+    "email",
+    "disponivel"
+  ],
+  "properties": {
+    "_id": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "categoria": {
+      "enum": [
+        "CLINICO_GERAL",
+        "ESPECIALISTA",
+        "CIRURGIAO"
+      ]
+    },
+    "nome": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "registro": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "registroNormalizado": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "telefone": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "email": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "disponivel": {
+      "bsonType": "bool"
+    },
+    "especialidade": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "areaCirurgica": {
+      "bsonType": "string",
+      "minLength": 1
+    }
+  }
+}

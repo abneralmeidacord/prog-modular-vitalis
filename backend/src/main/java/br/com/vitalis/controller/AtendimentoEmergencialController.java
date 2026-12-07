@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.com.vitalis.entity.AtendimentoEmergencial;
 import br.com.vitalis.model.CadastroEmergencia;
+import br.com.vitalis.model.ObservacaoAtendimento;
 import br.com.vitalis.model.PrioridadeEmergencia;
 import br.com.vitalis.model.StatusAtendimento;
 import br.com.vitalis.service.AtendimentoEmergencialService;
@@ -58,5 +59,11 @@ public class AtendimentoEmergencialController {
     @PatchMapping("/{id}/concluir")
     public AtendimentoEmergencial concluir(@PathVariable long id) {
         return service.concluir(id);
+    }
+
+    @PostMapping("/{id}/observacoes")
+    public AtendimentoEmergencial registrarObservacao(@PathVariable long id,
+                                                      @RequestBody ObservacaoAtendimento observacao) {
+        return service.registrarObservacao(id, observacao);
     }
 }

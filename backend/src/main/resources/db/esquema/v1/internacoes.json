@@ -1,0 +1,60 @@
+{
+  "bsonType": "object",
+  "title": "Internação",
+  "required": [
+    "_id",
+    "pacienteId",
+    "profissionalId",
+    "quartoId",
+    "dataEntrada",
+    "ativa"
+  ],
+  "properties": {
+    "_id": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "pacienteId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "profissionalId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "quartoId": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "dataEntrada": {
+      "bsonType": "date"
+    },
+    "dataPrevistaAlta": {
+      "bsonType": "date"
+    },
+    "dataEfetivaAlta": {
+      "bsonType": "date"
+    },
+    "ativa": {
+      "bsonType": "bool"
+    },
+    "observacoes": {
+      "bsonType": "array",
+      "items": {
+        "bsonType": "string"
+      }
+    }
+  }
+}

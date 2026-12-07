@@ -1,0 +1,45 @@
+{
+  "bsonType": "object",
+  "title": "Paciente",
+  "required": [
+    "_id",
+    "nome",
+    "cpf",
+    "ativo"
+  ],
+  "properties": {
+    "_id": {
+      "bsonType": [
+        "long",
+        "int"
+      ],
+      "minimum": 1
+    },
+    "nome": {
+      "bsonType": "string",
+      "minLength": 1
+    },
+    "cpf": {
+      "bsonType": "string",
+      "pattern": "^[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}$"
+    },
+    "dataNascimento": {
+      "bsonType": "date"
+    },
+    "telefone": {
+      "bsonType": "string"
+    },
+    "email": {
+      "bsonType": "string"
+    },
+    "endereco": {
+      "bsonType": "string"
+    },
+    "observacoes": {
+      "bsonType": "string"
+    },
+    "ativo": {
+      "bsonType": "bool"
+    }
+  }
+}

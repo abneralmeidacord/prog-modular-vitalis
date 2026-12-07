@@ -6,11 +6,19 @@ import PageHeader from '../components/PageHeader/PageHeader';
 import StatusBadge from '../components/StatusBadge/StatusBadge';
 
 export default function Consultas() {
-  const consultas = useApi('/consultas');
   const pacientes = useApi('/pacientes');
+  const profissionais = useApi('/profissionais');
   const [busca, setBusca] = useState('');
   const [data, setData] = useState('');
   const [status, setStatus] = useState('');
+  const [pacienteId, setPacienteId] = useState('');
+  const [profissionalId, setProfissionalId] = useState('');
+  const statusApi = { AGENDADA: 'AGENDADO', CONFIRMADA: 'CONFIRMADO', EM_ATENDIMENTO: 'EM_ANDAMENTO', CONCLUIDA: 'CONCLUIDO', CANCELADA: 'CANCELADO', NAO_COMPARECEU: 'NAO_COMPARECEU' };
+  const filtros = new URLSearchParams();
+  if (pacienteId) filtros.set('pacienteId', pacienteId);
+  if (status) filtros.set('situacao', statusApi[status] || status);
+  if (profissionalId) filtros.set('profissionalId', profissionalId);
+  const consultas = useApi('/consultas' + (filtros.size ? '?' + filtros.toString() : ''));
   const nomes = new Map((pacientes.data || []).map(paciente => [paciente.id, paciente.nome]));
   const termo = busca.trim().toLowerCase();
   const filtradas = (consultas.data || []).filter(({ consulta }) =>
@@ -35,6 +43,14 @@ export default function Consultas() {
             <select aria-label="Filtrar por status" value={status} onChange={event => setStatus(event.target.value)}>
               <option value="">Todos os status</option>
               {Object.entries(statusConsulta).map(([valor, item]) => <option key={valor} value={valor}>{item.label}</option>)}
+            </select>
+            <select aria-label="Filtrar por paciente" value={pacienteId} onChange={event => setPacienteId(event.target.value)}>
+              <option value="">Todos os pacientes</option>
+              {(pacientes.data || []).map(paciente => <option key={paciente.id} value={paciente.id}>{paciente.nome}</option>)}
+            </select>
+            <select aria-label="Filtrar por profissional responsável" value={profissionalId} onChange={event => setProfissionalId(event.target.value)}>
+              <option value="">Todos os profissionais</option>
+              {(profissionais.data || []).map(profissional => <option key={profissional.id} value={profissional.id}>{profissional.nome}</option>)}
             </select>
           </>
         }

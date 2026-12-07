@@ -90,6 +90,14 @@ public abstract class Consulta {
         return LocalDateTime.of(data, horario);
     }
 
+    /** Recarrega o status e as observações gravados no banco, sem repetir as transições. */
+    public static <T extends Consulta> T restaurar(T consulta, StatusAtendimento status, String observacoes) {
+        Consulta restaurada = consulta;
+        restaurada.status = Validacao.obrigatorio(status, "Status");
+        restaurada.observacoes = observacoes == null ? "" : observacoes;
+        return consulta;
+    }
+
     private void validarStatus(StatusAtendimento... permitidos) {
         for (StatusAtendimento permitido : permitidos) {
             if (status == permitido) {

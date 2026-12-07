@@ -38,6 +38,14 @@ public final class Paciente {
         this.historicoMedico = new HistoricoMedico(this);
     }
 
+    /** Recria um paciente gravado no banco, mantendo a situação salva. */
+    public static Paciente restaurar(long id, String nome, String cpf, LocalDate dataNascimento, String telefone,
+                                     String email, String endereco, String observacoes, boolean ativo) {
+        Paciente paciente = new Paciente(id, nome, cpf, dataNascimento, telefone, email, endereco, observacoes);
+        paciente.ativo = ativo;
+        return paciente;
+    }
+
     static String normalizarCpf(String cpf) {
         String valor = Validacao.textoObrigatorio(cpf, "CPF");
         String digitos = valor.replaceAll("\\D", "");
