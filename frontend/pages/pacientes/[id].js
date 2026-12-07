@@ -41,7 +41,6 @@ export default function FichaPaciente() {
     error: requisicoesHistorico.find(request => request.error)?.error || '',
     data: [
       ...(consultas.data || [])
-        .filter(({ consulta }) => consulta.status === 'CONCLUIDA')
         .map(({ id, consulta }) => ({
           key: 'consulta-' + id,
           when: consulta.dataHoraInicio,
@@ -122,7 +121,7 @@ export default function FichaPaciente() {
           </PatientCard>
           <article className="surface">
             <CardHeader title="Histórico de atendimentos"
-              description="Consultas concluídas, internações, emergências e cirurgias do paciente" />
+              description="Consultas, internações, emergências e cirurgias do paciente" />
             <RequestStatus request={historico} empty="Nenhum atendimento registrado." />
             <Timeline events={historico.data.map(event => ({
               ...event,
