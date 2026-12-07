@@ -19,6 +19,7 @@ import br.com.vitalis.entity.ProcedimentoCirurgico;
 import br.com.vitalis.entity.Profissional;
 import br.com.vitalis.entity.ReservaSala;
 import br.com.vitalis.entity.Sala;
+import br.com.vitalis.exceptions.AtendimentoIndisponivelException;
 import br.com.vitalis.exceptions.ConflitoException;
 import br.com.vitalis.exceptions.DadosInvalidosException;
 import br.com.vitalis.exceptions.RecursoNaoEncontradoException;
@@ -27,6 +28,7 @@ import br.com.vitalis.mapper.MapeadorDominio;
 import br.com.vitalis.model.CadastroCirurgia;
 import br.com.vitalis.model.InicioAtendimento;
 import br.com.vitalis.model.ObservacaoAtendimento;
+import br.com.vitalis.model.PeriodoAgenda;
 import br.com.vitalis.model.StatusAtendimento;
 import br.com.vitalis.model.Validacao;
 import br.com.vitalis.repository.ProcedimentoCirurgicoRepository;
@@ -36,6 +38,9 @@ import br.com.vitalis.repository.SequenciaRepository;
 /**
  * Agendar uma cirurgia grava o procedimento e a reserva da sala na mesma transação; cancelar libera a
  * reserva junto. Se uma regra rejeitar a operação, nenhum dos dois documentos é alterado.
+ *
+ * <p>O intervalo reservado também entra na agenda comum: o cirurgião e o paciente não podem ter outro
+ * atendimento (consulta ou cirurgia) que se sobreponha a ele.</p>
  */
 @Service
 @Transactional
@@ -45,14 +50,17 @@ public class CirurgiaService {
     private final SequenciaRepository sequencias;
     private final MapeadorDominio mapeador;
     private final MongoOperations mongo;
+    private final AgendaService agenda;
 
     public CirurgiaService(ProcedimentoCirurgicoRepository cirurgias, ReservaSalaRepository reservas,
-                           SequenciaRepository sequencias, MapeadorDominio mapeador, MongoOperations mongo) {
+                           SequenciaRepository sequencias, MapeadorDominio mapeador, MongoOperations mongo,
+                           AgendaService agenda) {
         this.cirurgias = cirurgias;
         this.reservas = reservas;
         this.sequencias = sequencias;
         this.mapeador = mapeador;
         this.mongo = mongo;
+        this.agenda = agenda;
     }
 
     public ProcedimentoCirurgico agendar(CadastroCirurgia cadastro) {
@@ -74,7 +82,7 @@ public class CirurgiaService {
             throw new ConflitoException("Paciente inativo não pode ter cirurgia agendada.");
         }
         if (!cirurgiao.isDisponivel()) {
-            throw new ConflitoException("O cirurgião " + cirurgiao.getNome() + " está indisponível.");
+            throw new AtendimentoIndisponivelException("O cirurgião " + cirurgiao.getNome() + " está indisponível.");
         }
 
         ProcedimentoCirurgico cirurgia = new ProcedimentoCirurgico(
@@ -82,7 +90,9 @@ public class CirurgiaService {
                 inicio);
         ReservaSala reserva = ReservaSala.reservar(sequencias.proximoId(ReservaSalaDocument.COLECAO), sala, cirurgia,
                 duracao);
-        exigirHorarioLivre(reserva);
+        exigirSalaLivre(reserva);
+        agenda.reservarHorario(new AgendaService.Referencia(AgendaService.Modalidade.CIRURGIA, cirurgia.getId()),
+                paciente.getId(), cirurgiao, new PeriodoAgenda(reserva.getInicio(), reserva.getFim()));
         cirurgia.vincularReservaSala(reserva);
         String observacoesPre = Validacao.textoOpcional(cadastro.observacoesPreOperatorias());
         if (observacoesPre != null) {
@@ -146,14 +156,11 @@ public class CirurgiaService {
         return salvar(cirurgia);
     }
 
-    private void exigirHorarioLivre(ReservaSala reserva) {
+    private void exigirSalaLivre(ReservaSala reserva) {
         if (reservas.existsBySalaIdAndStatusAndInicioLessThanAndFimGreaterThan(reserva.getSala().getId(),
                 ReservaSala.Status.ATIVA, reserva.getFim(), reserva.getInicio())) {
-            throw new ConflitoException("A sala " + reserva.getSala().getNumero() + " já está reservada nesse horário.");
-        }
-        if (reservas.existsByCirurgiaoIdAndStatusAndInicioLessThanAndFimGreaterThan(reserva.getCirurgiaoId(),
-                ReservaSala.Status.ATIVA, reserva.getFim(), reserva.getInicio())) {
-            throw new ConflitoException("O cirurgião já tem outra cirurgia nesse horário.");
+            throw new AtendimentoIndisponivelException(
+                    "A sala " + reserva.getSala().getNumero() + " já está reservada nesse horário.");
         }
     }
 

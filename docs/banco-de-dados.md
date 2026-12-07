@@ -86,7 +86,9 @@ Os services são `@Transactional`. Em internar, a ocupação do quarto e a inter
 
 Quando duas requisições disputam o mesmo registro ao mesmo tempo, o banco barra a segunda: pelo índice único (CPF, registro, número do quarto, internação ativa, horário do profissional) ou por conflito entre transações. A API responde 409.
 
-Na cirurgia, o procedimento e a reserva da sala também são gravados juntos, e cancelar a cirurgia cancela a reserva. Antes de reservar, o backend confere se a sala e o cirurgião estão livres no intervalo. Para que duas reservas simultâneas na mesma sala não passem juntas, cada reserva altera o documento da sala dentro da transação, e o MongoDB rejeita uma das duas.
+Na cirurgia, o procedimento e a reserva da sala também são gravados juntos, e cancelar a cirurgia cancela a reserva. Antes de reservar, o backend confere se a sala está livre no intervalo. Para que duas reservas simultâneas na mesma sala não passem juntas, cada reserva altera o documento da sala dentro da transação, e o MongoDB rejeita uma das duas.
+
+Consultas e cirurgias passam pela mesma agenda (`AgendaService`), conferida no banco: o profissional não pode ter dois atendimentos no mesmo horário e o paciente não pode ter dois atendimentos simultâneos. A consulta ocupa o seu horário; a cirurgia, o intervalo da reserva da sala. A agenda consulta `consultas` (as que ocupam a agenda) e `reservas_salas` (as ativas). Pelo mesmo motivo da sala, cada agendamento altera o documento do paciente e o do profissional (campo `agendamentosRegistrados`) dentro da transação; assim, dois agendamentos simultâneos para a mesma pessoa não passam juntos.
 
 Os IDs são reservados fora da transação. Uma operação rejeitada pode deixar um intervalo na numeração, mas nunca um registro parcial.
 
@@ -96,4 +98,4 @@ Os IDs são reservados fora da transação. Uma operação rejeitada pode deixar
 
 **Salas (`/salas`) e reservas.** Toda cirurgia ocupa uma sala, do horário previsto até o fim da duração informada (de 1 a 1.440 minutos). Duas reservas conflitam quando os intervalos se sobrepõem; uma que começa exatamente quando a outra termina não conflita.
 
-**Cirurgia (`/cirurgias`).** Exige um cirurgião disponível, paciente ativo, uma sala e uma data futura. Só pode ser cancelada enquanto está agendada; depois de iniciada, segue para a conclusão. A reserva de uma cirurgia concluída continua registrada como histórico de uso da sala.
+**Cirurgia (`/cirurgias`).** Exige um cirurgião disponível, paciente ativo, uma sala e uma data futura. O cirurgião e o paciente não podem ter outro atendimento (consulta ou cirurgia) no intervalo. Só pode ser cancelada enquanto está agendada; depois de iniciada, segue para a conclusão. A reserva de uma cirurgia concluída continua registrada como histórico de uso da sala.

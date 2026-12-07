@@ -60,7 +60,8 @@ export default function NovaConsulta() {
         items={[
           "Paciente e profissional são obrigatórios.",
           "O profissional não pode ter conflito de horário.",
-          "O paciente pode ter múltiplas consultas.",
+          "O paciente pode ter várias consultas, mas não dois atendimentos no mesmo horário.",
+          "Consulta especializada exige especialista da mesma área.",
         ]}
       />
     </section>

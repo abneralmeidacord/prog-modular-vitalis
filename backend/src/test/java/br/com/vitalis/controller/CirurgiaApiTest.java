@@ -1,5 +1,6 @@
 package br.com.vitalis.controller;
 
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -19,6 +20,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+
+import br.com.vitalis.exceptions.AtendimentoIndisponivelException;
+import br.com.vitalis.exceptions.ProfissionalIncompativelException;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -88,10 +92,14 @@ class CirurgiaApiTest {
 
         agendar(segundoPaciente, outroCirurgiao, sala, amanha.plusMinutes(60), 60, "")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("A sala SC-102 já está reservada nesse horário."));
+                .andExpect(jsonPath("$.detail").value("A sala SC-102 já está reservada nesse horário."))
+                .andExpect(resultado -> assertInstanceOf(
+                        AtendimentoIndisponivelException.class, resultado.getResolvedException()));
         agendar(segundoPaciente, cirurgiao, outraSala, amanha.plusMinutes(30), 60, "")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("O cirurgião já tem outra cirurgia nesse horário."));
+                .andExpect(jsonPath("$.detail").value("O profissional já possui um atendimento neste horário."))
+                .andExpect(resultado -> assertInstanceOf(
+                        AtendimentoIndisponivelException.class, resultado.getResolvedException()));
         agendar(segundoPaciente, outroCirurgiao, sala, amanha.plusMinutes(120), 60, "")
                 .andExpect(status().isCreated());
         api.perform(get("/cirurgias").param("pacienteId", String.valueOf(segundoPaciente)))
@@ -126,7 +134,9 @@ class CirurgiaApiTest {
 
         agendar(paciente, clinico, sala, amanha, 60, "")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("O procedimento cirúrgico exige um cirurgião responsável."));
+                .andExpect(jsonPath("$.detail").value("O procedimento cirúrgico exige um cirurgião responsável."))
+                .andExpect(resultado -> assertInstanceOf(
+                        ProfissionalIncompativelException.class, resultado.getResolvedException()));
         agendar(paciente, cirurgiao, 9999, amanha, 60, "")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Sala 9999 não encontrada."));

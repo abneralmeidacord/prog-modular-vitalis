@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useApi } from '../lib/api';
+import { apiRequest, useApi } from '../lib/api';
 import { formatarData, statusConsulta } from '../lib/format';
 import DataTable from '../components/DataTable/DataTable';
 import PageHeader from '../components/PageHeader/PageHeader';
@@ -13,18 +13,42 @@ export default function Consultas() {
   const [status, setStatus] = useState('');
   const [pacienteId, setPacienteId] = useState('');
   const [profissionalId, setProfissionalId] = useState('');
+  const [atualizacao, setAtualizacao] = useState(0);
+  const [erro, setErro] = useState('');
+  const [pendente, setPendente] = useState(0);
+  const [conclusao, setConclusao] = useState({ id: 0, observacoes: '' });
   const statusApi = { AGENDADA: 'AGENDADO', CONFIRMADA: 'CONFIRMADO', EM_ATENDIMENTO: 'EM_ANDAMENTO', CONCLUIDA: 'CONCLUIDO', CANCELADA: 'CANCELADO', NAO_COMPARECEU: 'NAO_COMPARECEU' };
   const filtros = new URLSearchParams();
   if (pacienteId) filtros.set('pacienteId', pacienteId);
   if (status) filtros.set('situacao', statusApi[status] || status);
   if (profissionalId) filtros.set('profissionalId', profissionalId);
-  const consultas = useApi('/consultas' + (filtros.size ? '?' + filtros.toString() : ''));
+  filtros.set('_', String(atualizacao));
+  const consultas = useApi('/consultas?' + filtros.toString());
   const nomes = new Map((pacientes.data || []).map(paciente => [paciente.id, paciente.nome]));
   const termo = busca.trim().toLowerCase();
   const filtradas = (consultas.data || []).filter(({ consulta }) =>
     (!data || consulta.data === data) && (!status || consulta.status === status) &&
     [nomes.get(consulta.pacienteId), consulta.profissional.nome]
       .some(nome => nome?.toLowerCase().includes(termo)));
+
+  async function executar(id, acao, data) {
+    setErro('');
+    setPendente(id);
+    try {
+      await apiRequest('/consultas/' + id + '/' + acao, { method: 'PATCH', data });
+      setConclusao({ id: 0, observacoes: '' });
+      setAtualizacao(valor => valor + 1);
+    } catch (error) {
+      setErro(error.message);
+    } finally {
+      setPendente(0);
+    }
+  }
+
+  function concluir(event, id) {
+    event.preventDefault();
+    executar(id, 'concluir', { observacoes: conclusao.observacoes });
+  }
 
   return (
     <section>
@@ -34,7 +58,8 @@ export default function Consultas() {
         description="Pacientes e profissionais vinculados em cada horário."
         action={{ href: "/nova-consulta", label: "＋ Agendar consulta" }}
       />
-      <DataTable request={{ ...consultas, data: filtradas }} empty="Nenhuma consulta encontrada." colSpan={5}
+      {erro && <p role="alert" className="surface">{erro}</p>}
+      <DataTable request={{ ...consultas, data: filtradas }} empty="Nenhuma consulta encontrada." colSpan={6}
         toolbar={
           <>
             <input aria-label="Buscar por paciente ou profissional" placeholder="Buscar por paciente ou profissional"
@@ -62,6 +87,7 @@ export default function Consultas() {
             <th>Profissional</th>
             <th>Especialidade</th>
             <th>Status</th>
+            <th>Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -74,6 +100,24 @@ export default function Consultas() {
               <td><StatusBadge tone={statusConsulta[consulta.status]?.tone || 'info'}>
                 {statusConsulta[consulta.status]?.label || consulta.status}
               </StatusBadge></td>
+              <td>
+                {consulta.status === 'AGENDADA' &&
+                  <button type="button" disabled={pendente === id} onClick={() => executar(id, 'confirmar')}>Confirmar</button>}
+                {['AGENDADA', 'CONFIRMADA'].includes(consulta.status) && <>
+                  <button type="button" disabled={pendente === id} onClick={() => executar(id, 'realizar')}>Iniciar atendimento</button>
+                  <button type="button" disabled={pendente === id} onClick={() => executar(id, 'nao-compareceu')}>Não compareceu</button>
+                  <button type="button" disabled={pendente === id} onClick={() => executar(id, 'cancelar')}>Cancelar</button>
+                </>}
+                {consulta.status === 'EM_ATENDIMENTO' && (conclusao.id === id
+                  ? <form onSubmit={event => concluir(event, id)}>
+                      <input aria-label="Observações da consulta" placeholder="Observações da consulta" required
+                        value={conclusao.observacoes}
+                        onChange={event => setConclusao({ id, observacoes: event.target.value })} />
+                      <button type="submit" disabled={pendente === id}>Salvar conclusão</button>
+                      <button type="button" onClick={() => setConclusao({ id: 0, observacoes: '' })}>Voltar</button>
+                    </form>
+                  : <button type="button" onClick={() => setConclusao({ id, observacoes: '' })}>Concluir</button>)}
+              </td>
             </tr>
           ))}
         </tbody>

@@ -28,6 +28,8 @@ export default function Regras() {
           items={[
             "Toda consulta exige paciente e profissional.",
             "Um profissional não pode ter dois atendimentos no mesmo horário.",
+            "Um paciente não pode ter dois atendimentos simultâneos (consulta ou cirurgia).",
+            "Consulta especializada exige especialista da mesma área.",
             "Status registra confirmação, espera ou cancelamento.",
           ]}
         />

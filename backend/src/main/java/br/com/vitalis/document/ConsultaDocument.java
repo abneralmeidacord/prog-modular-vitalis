@@ -23,7 +23,7 @@ public class ConsultaDocument {
     private long profissionalId;
     private LocalDate data;
     private LocalTime horario;
-    /** Data e horário juntos, usados para conferir conflitos de agenda do profissional. */
+    /** Data e horário juntos, usados para conferir conflitos na agenda do profissional e do paciente. */
     private LocalDateTime dataHoraInicio;
     private String motivo;
     private String especialidade;
