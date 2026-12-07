@@ -32,6 +32,7 @@ import br.com.vitalis.exceptions.ProfissionalNaoEncontradoException;
 import br.com.vitalis.exceptions.QuartoNaoEncontradoException;
 import br.com.vitalis.exceptions.RecursoNaoEncontradoException;
 import br.com.vitalis.repository.AtendimentoEmergencialRepository;
+import br.com.vitalis.repository.ConsultaRepository;
 import br.com.vitalis.repository.InternacaoRepository;
 import br.com.vitalis.repository.PacienteRepository;
 import br.com.vitalis.repository.ProcedimentoCirurgicoRepository;
@@ -49,6 +50,7 @@ import br.com.vitalis.repository.SalaRepository;
 public class MapeadorDominio {
     private final PacienteRepository pacientes;
     private final ProfissionalRepository profissionais;
+    private final ConsultaRepository consultas;
     private final QuartoRepository quartos;
     private final InternacaoRepository internacoes;
     private final AtendimentoEmergencialRepository emergencias;
@@ -57,11 +59,12 @@ public class MapeadorDominio {
     private final ReservaSalaRepository reservas;
 
     public MapeadorDominio(PacienteRepository pacientes, ProfissionalRepository profissionais,
-                           QuartoRepository quartos, InternacaoRepository internacoes,
+                           ConsultaRepository consultas, QuartoRepository quartos, InternacaoRepository internacoes,
                            AtendimentoEmergencialRepository emergencias, ProcedimentoCirurgicoRepository cirurgias,
                            SalaRepository salas, ReservaSalaRepository reservas) {
         this.pacientes = pacientes;
         this.profissionais = profissionais;
+        this.consultas = consultas;
         this.quartos = quartos;
         this.internacoes = internacoes;
         this.emergencias = emergencias;
@@ -206,6 +209,9 @@ public class MapeadorDominio {
         }
 
         private void carregarHistorico(Paciente paciente) {
+            for (ConsultaDocument documento : consultas.findByPacienteIdOrderByIdAsc(paciente.getId())) {
+                paciente.getHistoricoMedico().adicionarConsulta(consulta(documento));
+            }
             for (InternacaoDocument documento : internacoes.findByPacienteIdOrderByIdAsc(paciente.getId())) {
                 Internacao internacao = Internacao.restaurar(documento.getId(), paciente,
                         profissional(documento.getProfissionalId()), quarto(documento.getQuartoId()),

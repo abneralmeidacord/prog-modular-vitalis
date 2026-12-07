@@ -1,6 +1,6 @@
 # Vitalis
 
-Sistema de gestão hospitalar. O frontend foi migrado para React com Next.js e usa o Pages Router.
+Sistema de gestão hospitalar com frontend React/Next.js (Pages Router), API Spring Boot e persistência MongoDB.
 
 ## Como executar com Docker
 
@@ -10,7 +10,7 @@ Com o Docker instalado, suba o sistema inteiro (MongoDB, backend e frontend) a p
 docker compose up -d --build
 ```
 
-Abra [http://localhost:3000](http://localhost:3000). A API fica em `http://localhost:8080`. Na primeira vez, o build das imagens baixa as dependências do Maven e do npm e leva alguns minutos.
+Por padrão, abra [http://localhost:3000](http://localhost:3000); a API fica em `http://localhost:8080`. As portas padrão podem ser substituídas no `.env` pelas variáveis `VITALIS_FRONTEND_PORT`, `VITALIS_BACKEND_PORT` e `VITALIS_MONGODB_PORT`. Na primeira vez, o build das imagens baixa as dependências do Maven e do npm e leva alguns minutos.
 
 - `docker compose logs -f backend` mostra o log do backend.
 - `docker compose down` para tudo, mantendo os dados. `docker compose down -v` também apaga o banco local.
@@ -102,13 +102,22 @@ Exemplo de corpo JSON para `POST /cirurgias`:
 
 A cirurgia exige um cirurgião disponível, paciente ativo e data futura. A sala e o cirurgião não podem ter outra reserva que se sobreponha ao horário.
 
-Para a integração da Sprint 2, `AtendimentoClinico` representa consulta de rotina, avaliação inicial e encaminhamento. `Cirurgiao` fornece `VinculoCirurgico` com o profissional, o `pacienteId` (`long`, conforme o UML), data, horário e descrição. A issue #3 define o procedimento completo e seu ciclo de vida.
+O modelo de classes atual, incluindo a herança de `Atendimento`, as consultas e o histórico médico, está em [docs/modelagem.md](docs/modelagem.md). O histórico do paciente reúne consultas concluídas, internações, emergências e cirurgias persistidas.
 
 ## Estrutura
 
 ```text
 vitalis/
-├── backend/                  # API Spring Boot\n│   └── src/main/java/br/com/vitalis/\n│       ├── controller/        # Rotas HTTP\n│       ├── service/           # Fluxos e regras da aplicação\n│       ├── entity/            # Entidades do domínio\n│       ├── model/             # Dados de entrada e saída, enums e validações\n│       └── exceptions/        # Exceções e respostas de erro
+├── backend/                  # API Spring Boot
+│   └── src/main/java/br/com/vitalis/
+│       ├── controller/       # Rotas HTTP
+│       ├── service/          # Fluxos e regras da aplicação
+│       ├── entity/           # Entidades do domínio
+│       ├── document/         # Documentos persistidos no MongoDB
+│       ├── repository/       # Acesso ao MongoDB com Spring Data
+│       ├── mapper/            # Conversão entre documentos e entidades
+│       ├── model/            # Dados de entrada/saída, enums e validações
+│       └── exceptions/       # Exceções e respostas de erro
 ├── docs/                     # Documentação acadêmica e técnica
 └── frontend/
     ├── components/           # Uma pasta por componente, com .js e .module.css

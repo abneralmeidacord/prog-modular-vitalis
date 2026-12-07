@@ -38,6 +38,7 @@ import br.com.vitalis.model.CadastroInternacao;
 import br.com.vitalis.model.CadastroPaciente;
 import br.com.vitalis.model.CadastroProfissional;
 import br.com.vitalis.model.CadastroQuarto;
+import br.com.vitalis.model.ConcluirConsultaRequest;
 import br.com.vitalis.model.ConsultaRegistrada;
 import br.com.vitalis.model.CriarConsultaRequest;
 import br.com.vitalis.model.ObservacaoInternacao;
@@ -140,6 +141,23 @@ class PersistenciaMongoTest {
         assertEquals(data, lida.consulta().getData());
         assertEquals(LocalTime.of(9, 30), lida.consulta().getHorario());
         assertEquals(StatusAtendimento.CONFIRMADO, lida.consulta().getStatus());
+    }
+
+    @Test
+    void remontaConsultasRealizadasNoHistoricoDoPaciente() {
+        long paciente = paciente("Beatriz Persistida", "987.654.321-00");
+        long profissional = clinico("CRM BD-7");
+        ConsultaRegistrada criada = consultaService.cadastrar(new CriarConsultaRequest(TipoConsulta.ROTINA,
+                paciente, profissional, LocalDate.now().plusDays(2), LocalTime.of(10, 0), "Retorno", null));
+
+        consultaService.realizar(criada.id());
+        consultaService.concluir(criada.id(), new ConcluirConsultaRequest("Exames solicitados"));
+
+        Paciente lido = pacienteService.buscar(paciente);
+        assertEquals(1, lido.getHistoricoMedico().getConsultasRealizadas().size());
+        assertEquals(StatusAtendimento.CONCLUIDO,
+                lido.getHistoricoMedico().getConsultasRealizadas().get(0).getStatus());
+        assertEquals(List.of("Exames solicitados"), lido.getHistoricoMedico().getInformacoesRelevantes());
     }
 
     @Test

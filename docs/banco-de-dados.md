@@ -62,7 +62,7 @@ Os IDs continuam numéricos e sequenciais, como na API em memória. A coleção 
 | `contadores` | — | — | Um documento por coleção, com o último ID gerado |
 | `migracoes` | — | — | Uma entrada por migração aplicada |
 
-O histórico médico não tem coleção própria. Ao carregar um paciente, o backend remonta o `HistoricoMedico` com as internações, emergências e cirurgias que apontam para o seu ID.
+O histórico médico não tem coleção própria. Ao carregar um paciente, o backend remonta o `HistoricoMedico` com as consultas, internações, emergências e cirurgias que apontam para o seu ID. O domínio mantém consultas separadas de `Atendimento`, pois possuem ciclo de vida e identificador persistido próprios; o histórico inclui somente consultas concluídas em `getConsultasRealizadas()`.
 
 ## Contratos de acesso a dados
 
@@ -75,7 +75,7 @@ controller → service → repository (Spring Data) → MongoDB
 
 - `document/` tem o formato gravado de cada coleção. Cada documento tem `de(entidade)` para gravar e, quando a entidade não depende de outras, `paraEntidade()` para ler.
 - `repository/` tem as interfaces do Spring Data e o `SequenciaRepository`, que gera os IDs.
-- `mapper/MapeadorDominio` remonta as entidades com os vínculos: o paciente volta com o histórico, e a internação aponta para o mesmo paciente, profissional e quarto. Dentro de uma mesma leitura, cada registro é carregado uma vez.
+- `mapper/MapeadorDominio` remonta as entidades com os vínculos: o paciente volta com o histórico, e a internação aponta para o mesmo paciente, profissional e quarto. As consultas do histórico são recompostas pelos seus IDs de paciente e profissional. Dentro de uma mesma leitura, cada registro é carregado uma vez.
 - As entidades ganharam métodos `restaurar(...)`, que recriam o estado gravado (status, ocupação, alta, observações) sem repetir as regras de criação. Eles são usados só pela persistência.
 
 Os services continuam com as mesmas assinaturas, então os controllers e os contratos REST não mudaram.
