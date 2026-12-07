@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 import br.com.vitalis.entity.AtendimentoEmergencial;
 import br.com.vitalis.entity.Profissional;
@@ -21,6 +22,7 @@ import br.com.vitalis.model.PrioridadeEmergencia;
 import br.com.vitalis.model.StatusAtendimento;
 
 @SpringBootTest
+@ActiveProfiles("test")
 class AtendimentoEmergencialServiceTest {
     private static int sequencia;
 

@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.test.context.ActiveProfiles;
 
 import br.com.vitalis.document.AtendimentoEmergencialDocument;
 import br.com.vitalis.document.InternacaoDocument;
@@ -56,6 +57,7 @@ import br.com.vitalis.service.QuartoService;
  * entre chamadas, então cada leitura vem do banco, como depois de reiniciar o backend.
  */
 @SpringBootTest
+@ActiveProfiles("test")
 class PersistenciaMongoTest {
     @Autowired
     private PacienteService pacienteService;
