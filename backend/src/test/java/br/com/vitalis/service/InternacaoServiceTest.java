@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
+import org.springframework.test.context.ActiveProfiles;
 
 import br.com.vitalis.entity.Internacao;
 import br.com.vitalis.entity.Profissional;
@@ -27,6 +28,7 @@ import br.com.vitalis.model.TipoQuarto;
 
 /** Cenários de ocupação e alta pelo InternacaoService, lidos de volta do banco a cada passo. */
 @SpringBootTest
+@ActiveProfiles("test")
 class InternacaoServiceTest {
     @Autowired
     private PacienteService pacientes;
