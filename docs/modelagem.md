@@ -11,8 +11,16 @@ class Paciente {
   +String nome
   +String cpf
   +LocalDate dataNascimento
+  +String observacoes
+  +String telefone
+  +String email
+  +String endereco
   +boolean ativo
   +HistoricoMedico historicoMedico
+  +calcularIdade() Integer
+  +atualizarContato(String, String)
+  +atualizarEndereco(String)
+  +definirAtivo(boolean)
 }
 
 class HistoricoMedico {
@@ -33,6 +41,8 @@ class Profissional {
   +String telefone
   +String email
   +boolean disponivel
+  +Categoria categoria
+  +String area
 }
 class ClinicoGeral
 class Especialista {
@@ -49,17 +59,21 @@ class Atendimento {
   +Profissional profissional
   +List~String~ observacoes
   +registrarObservacao(String)
+  +LocalDateTime getDataHoraInicio()
 }
 class Internacao {
   +Quarto quarto
   +LocalDateTime dataEntrada
   +LocalDate dataPrevistaAlta
   +LocalDateTime dataEfetivaAlta
+  +Status status
+  +preverAlta(LocalDate)
   +registrarAlta(LocalDateTime)
 }
 class AtendimentoEmergencial {
   +PrioridadeEmergencia prioridade
   +StatusAtendimento status
+  +LocalDateTime dataHoraInicio
   +iniciar(LocalDateTime)
   +concluir()
 }
@@ -68,7 +82,11 @@ class ProcedimentoCirurgico {
   +String tipo
   +LocalDateTime dataHoraPrevista
   +LocalDateTime dataHoraEfetiva
+  +String observacoesPreOperatorias
+  +String observacoesPosOperatorias
   +StatusAtendimento status
+  +registrarObservacoesPreOperatorias(String)
+  +registrarObservacoesPosOperatorias(String)
   +iniciar(LocalDateTime)
   +concluir()
   +cancelar()
@@ -83,6 +101,11 @@ class Consulta {
   +String motivo
   +StatusAtendimento status
   +String observacoes
+  +confirmar()
+  +reagendar(LocalDate, LocalTime)
+  +realizar()
+  +concluir(String)
+  +cancelar()
 }
 class ConsultaRotina
 class ConsultaEspecializada {
@@ -97,6 +120,9 @@ class Quarto {
   +int capacidade
   +int ocupados
   +int getDisponiveis()
+  +boolean isDisponivel()
+  +ocupar()
+  +liberar()
 }
 class Sala {
   +Long id
@@ -104,11 +130,55 @@ class Sala {
   +String andar
 }
 class ReservaSala {
+  +long id
+  +Sala sala
   +long cirurgiaId
   +long cirurgiaoId
   +LocalDateTime inicio
   +LocalDateTime fim
   +Status status
+  +conflitaCom(LocalDateTime, LocalDateTime) boolean
+  +cancelar()
+}
+class PrioridadeEmergencia {
+  <<enumeration>>
+  BAIXA
+  MODERADA
+  ALTA
+  CRITICA
+}
+class StatusAtendimento {
+  <<enumeration>>
+  AGUARDANDO_AVALIACAO
+  AGENDADO
+  CONFIRMADO
+  EM_ANDAMENTO
+  CONCLUIDO
+  CANCELADO
+  NAO_COMPARECEU
+}
+class TipoQuarto {
+  <<enumeration>>
+  ENFERMARIA
+  ISOLAMENTO
+  UTI
+  SUITE
+}
+class "Profissional.Categoria" as CategoriaProfissional {
+  <<enumeration>>
+  CLINICO_GERAL
+  ESPECIALISTA
+  CIRURGIAO
+}
+class "Internacao.Status" as StatusInternacao {
+  <<enumeration>>
+  ATIVA
+  ENCERRADA
+}
+class "ReservaSala.Status" as StatusReserva {
+  <<enumeration>>
+  ATIVA
+  CANCELADA
 }
 
 Profissional <|-- ClinicoGeral
@@ -131,6 +201,14 @@ Internacao "0..*" --> "1" Quarto : ocupa
 ProcedimentoCirurgico "1" o-- "0..1" ReservaSala : reserva
 ReservaSala "0..*" --> "1" Sala : agenda
 ProcedimentoCirurgico "0..*" --> "1" Cirurgiao : responsável
+Profissional --> CategoriaProfissional : categoria
+AtendimentoEmergencial --> PrioridadeEmergencia : prioridade
+AtendimentoEmergencial --> StatusAtendimento : status
+ProcedimentoCirurgico --> StatusAtendimento : status
+Consulta --> StatusAtendimento : status
+Internacao --> StatusInternacao : status
+ReservaSala --> StatusReserva : status
+Quarto --> TipoQuarto : tipo
 ```
 
 Os documentos MongoDB guardam IDs de vínculo. O `MapeadorDominio` resolve esses IDs para objetos do domínio durante a leitura e recompõe o histórico do paciente, sem criar uma coleção separada para `HistoricoMedico`.
