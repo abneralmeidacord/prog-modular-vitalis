@@ -51,6 +51,7 @@ export default function NovaCirurgia() {
         'A cirurgia exige paciente ativo, cirurgião disponível e sala cadastrada.',
         'A duração deve ser de 1 a 1440 minutos e a data prevista precisa estar no futuro.',
         'A sala e o cirurgião não podem ter outra reserva sobreposta.',
+        'O paciente e o cirurgião não podem ter outro atendimento no mesmo período.',
       ]} />
     </section>
   );

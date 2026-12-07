@@ -1,4 +1,20 @@
-const resources = new Set(['pacientes', 'profissionais', 'quartos', 'salas', 'consultas', 'internacoes', 'cirurgias', 'indicadores']);
+const resources = new Set(['pacientes', 'profissionais', 'quartos', 'salas', 'consultas', 'internacoes', 'cirurgias',
+  'emergencias', 'indicadores']);
+
+// Ações que mudam a situação de um registro existente: /{recurso}/{id}/{ação}.
+const acoesPatch = {
+  internacoes: ['alta'],
+  cirurgias: ['iniciar', 'concluir', 'cancelar'],
+  emergencias: ['iniciar', 'concluir'],
+  consultas: ['confirmar', 'reagendar', 'realizar', 'concluir', 'cancelar', 'nao-compareceu'],
+};
+const acoesPut = {
+  cirurgias: ['observacoes-pre-operatorias', 'observacoes-pos-operatorias'],
+};
+
+function acaoPermitida(acoes, resource, segments) {
+  return segments.length === 2 && /^\d+$/.test(segments[0]) && Boolean(acoes[resource]?.includes(segments[1]));
+}
 
 export default async function vitalisApi(req, res) {
   const [resource, ...segments] = req.query.path;
@@ -8,14 +24,8 @@ export default async function vitalisApi(req, res) {
   }
 
   const { method } = req;
-  const rotaAlta = resource === 'internacoes' && segments.length === 2 &&
-    /^\d+$/.test(segments[0]) && segments[1] === 'alta';
-  const rotaCirurgia = resource === 'cirurgias' && segments.length === 2 &&
-    /^\d+$/.test(segments[0]) && ['iniciar', 'concluir', 'cancelar'].includes(segments[1]);
-  const rotaObservacaoCirurgia = resource === 'cirurgias' && segments.length === 2 &&
-    /^\d+$/.test(segments[0]) && ['observacoes-pre-operatorias', 'observacoes-pos-operatorias'].includes(segments[1]);
-  const allowedMethods = rotaAlta || rotaCirurgia ? ['GET', 'POST', 'PATCH']
-    : rotaObservacaoCirurgia ? ['GET', 'POST', 'PUT'] : ['GET', 'POST'];
+  const allowedMethods = acaoPermitida(acoesPatch, resource, segments) ? ['GET', 'POST', 'PATCH']
+    : acaoPermitida(acoesPut, resource, segments) ? ['GET', 'POST', 'PUT'] : ['GET', 'POST'];
   if (!allowedMethods.includes(method)) {
     res.setHeader('Allow', allowedMethods.join(', '));
     return res.status(405).json({ detail: 'Método não permitido.' });
